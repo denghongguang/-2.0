@@ -1,0 +1,341 @@
+{
+  "section": "index",
+  "directory": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts",
+  "summary": {
+    "files": 20,
+    "rows": 323990,
+    "bytes": 6197643,
+    "first": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201601.parquet",
+    "last": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201708.parquet",
+    "columns_seen": [
+      "close",
+      "datetime",
+      "high",
+      "low",
+      "open",
+      "volume"
+    ]
+  },
+  "files": [
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201601.parquet",
+      "size_bytes": 61431,
+      "sha256": "13ab27853cbddcbc3bf94845964eb8283c9b08ddfab0f57e8d7a4d2357e988ac",
+      "rows": 2400,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-01-04 09:30:00+08:00",
+      "end": "2016-01-15 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201602.parquet",
+      "size_bytes": 162481,
+      "sha256": "32024d34e2a350eb2de5cce91f763a06506e6f757a85733d6a6617e426ae7f97",
+      "rows": 7200,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-01-04 09:30:00+08:00",
+      "end": "2016-02-19 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201603.parquet",
+      "size_bytes": 257589,
+      "sha256": "a7c5219b4ddedc9182ceefa1f456fdb9e9da24daec73b846e5a4aecf29bd42fb",
+      "rows": 12000,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-01-04 09:30:00+08:00",
+      "end": "2016-03-18 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201604.parquet",
+      "size_bytes": 215417,
+      "sha256": "fde64adbec30d2e3c526ffa3e2e6ea8d79ba94d2a1a6c3bb983b3d71f61bdc68",
+      "rows": 9360,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-02-22 09:30:00+08:00",
+      "end": "2016-04-15 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201605.parquet",
+      "size_bytes": 207251,
+      "sha256": "da2eaea6d3390e2a25e2560b98c789f962662756f113de9313c1e63e1fb0baba",
+      "rows": 10320,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-03-21 09:30:00+08:00",
+      "end": "2016-05-20 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201606.parquet",
+      "size_bytes": 518737,
+      "sha256": "98bca87568affe143f676e745d8deae76712637d228604fea13daf57bcb11fe2",
+      "rows": 26640,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-01-04 09:30:00+08:00",
+      "end": "2016-06-17 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201607.parquet",
+      "size_bytes": 194340,
+      "sha256": "2f1583b996dee256336e1db23f28e1dd787b1757e342080db69c39c8531dc390",
+      "rows": 9120,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-05-23 09:30:00+08:00",
+      "end": "2016-07-15 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201608.parquet",
+      "size_bytes": 214443,
+      "sha256": "2e917b7bc9d4f6958b5e3c046aaa5ab11267e7a36c14304ae1c947407f9ca74c",
+      "rows": 10799,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-06-20 09:31:00+08:00",
+      "end": "2016-08-19 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201609.parquet",
+      "size_bytes": 768510,
+      "sha256": "8d30e8fce5f8b2ed19abeff5e9f1e3acce47408d162a0b3796ead47aa4b977d6",
+      "rows": 39596,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-01-18 09:34:00+08:00",
+      "end": "2016-09-19 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201610.parquet",
+      "size_bytes": 166890,
+      "sha256": "1a08d5097fda1e003cbaf46b2c69b18d639d0f6ea1f2b228792b214f94229d54",
+      "rows": 9119,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-08-22 09:31:00+08:00",
+      "end": "2016-10-21 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201611.parquet",
+      "size_bytes": 172370,
+      "sha256": "e8fe3d006b2a34dcc4db2f3e0b16dc7fbeae9dcae68fc9880738da2b4c9d7aae",
+      "rows": 9358,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-09-20 09:32:00+08:00",
+      "end": "2016-11-18 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201612.parquet",
+      "size_bytes": 749441,
+      "sha256": "46b561701233e7301990c7fc3ce42364bdeff83f1985b2e26916a1f41bfb6a29",
+      "rows": 39599,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-04-18 09:31:00+08:00",
+      "end": "2016-12-16 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201701.parquet",
+      "size_bytes": 201232,
+      "sha256": "e7803816f91086beb9996d751d77e80e7c478e0f14e903c8d1f3f50d4f896fa8",
+      "rows": 10559,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-11-21 09:31:00+08:00",
+      "end": "2017-01-20 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201702.parquet",
+      "size_bytes": 169781,
+      "sha256": "1dd5699f4b6d23ef3d624b3f4df3fb7264b6fcbabe4fde5535d9440cbb9d7989",
+      "rows": 9360,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-12-19 09:30:00+08:00",
+      "end": "2017-02-17 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201703.parquet",
+      "size_bytes": 681665,
+      "sha256": "e0d3ae6a0fd4869c7a6c5540fcaa8c8b2301c65cceed21ffddd43ae581dce5f6",
+      "rows": 38880,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-07-18 09:30:00+08:00",
+      "end": "2017-03-17 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201704.parquet",
+      "size_bytes": 188257,
+      "sha256": "fbb6ddcc3aa40ab3243d5ca113abf8556850d8406d520326d633f38905668411",
+      "rows": 10320,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2017-02-20 09:30:00+08:00",
+      "end": "2017-04-21 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201705.parquet",
+      "size_bytes": 203622,
+      "sha256": "33b4b519591dfde32e55e60d53e9b79c210713a47b44cf845a7a89efd82e7cb2",
+      "rows": 10080,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2017-03-20 09:30:00+08:00",
+      "end": "2017-05-19 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201706.parquet",
+      "size_bytes": 658087,
+      "sha256": "f46632c1ab45a73bff5ae293c50ca089d3831821218ab4e538c7a481e5b34c6a",
+      "rows": 38160,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2016-10-24 09:30:00+08:00",
+      "end": "2017-06-16 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201707.parquet",
+      "size_bytes": 203515,
+      "sha256": "6cfe840c972fa48bb91a55a84090c5a5f7a16755c5896393d768279fe57828b8",
+      "rows": 10320,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2017-05-22 09:30:00+08:00",
+      "end": "2017-07-21 14:59:00+08:00"
+    },
+    {
+      "path": "E:\\A守望量化投研平台\\机器交易策略\\项目协助\\data\\futures_1min\\contracts\\IC201708.parquet",
+      "size_bytes": 202584,
+      "sha256": "dfed06a2a62d84de020f8c90d2316872648fd0350f5c4a35318f9bbb98d683c1",
+      "rows": 10800,
+      "columns": [
+        "datetime",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "2017-06-19 09:30:00+08:00",
+      "end": "2017-08-18 14:59:00+08:00"
+    }
+  ]
+}
