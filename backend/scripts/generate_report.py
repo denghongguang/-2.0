@@ -31,6 +31,8 @@ CONF_T_CAP = 2.5                # 可信度：t值满格上限
 CONF_ROUNDS_CAP = 100           # 可信度：回合数满格上限
 CONF_OUT_ANN_CAP = 0.08         # 可信度：样本外年化满格上限
 PASS_T_MIN = 1.5                # 试验台账通过门槛：全样本 t
+ACCOUNT_CAPITAL = 1_000_000     # 资金口径：100 万账户（每品种独立测算，互不共用）
+OCCUPANCY_TIERS = ((0.5, "保守"), (0.7, "中性"), (0.9, "激进"))  # 资金占用档位
 
 
 def annualize(pnl: float, years: float) -> float:
@@ -90,6 +92,52 @@ def analyze_run(
     margin_avg = margin / max(len(result.trades), 1)
     ann_margin = annualize(pnl, years) / margin_avg if margin_avg > 0 else 0.0
 
+    # 资金口径（100 万账户）：1 组 = 回测手数，档位按线性近似放大
+    annual_pnl = annualize(pnl, years)                    # 1 组年化盈亏金额（元）
+    running_max = equity.cummax()
+    dd_yuan = float((running_max - equity).max())         # 权益最大回撤金额（元）
+    ann_on_capital = annual_pnl / ACCOUNT_CAPITAL
+    dd_on_capital = dd_yuan / ACCOUNT_CAPITAL
+    dd_on_margin = dd_yuan / margin_avg if margin_avg > 0 else 0.0
+    calmar = ann_margin / dd_on_margin if dd_on_margin > 0 else None
+
+    # 交易级风险指标
+    trade_pnls = [t.pnl for t in result.trades]
+    worst_trade = min(trade_pnls) if trade_pnls else 0.0
+    max_consec_loss = cur = 0
+    for p in trade_pnls:
+        cur = cur + 1 if p <= 0 else 0
+        max_consec_loss = max(max_consec_loss, cur)
+
+    # 月度盈亏（用于热力图与最差单月）
+    try:
+        month_end = equity.resample("ME").last()
+    except ValueError:
+        month_end = equity.resample("M").last()
+    month_pnl = month_end.diff()
+    if len(month_pnl):
+        month_pnl.iloc[0] = month_end.iloc[0] - config.capital
+    monthly = [
+        {"ym": ts.strftime("%Y-%m"), "pnl": round(float(v), 0)} for ts, v in month_pnl.items()
+    ]
+    worst_month = min((x["pnl"] for x in monthly), default=0.0)
+
+    # 资金档位：100 万 × 占用比例 → 可开组数（线性近似，忽略流动性边际约束）
+    tiers = []
+    for occ, label in OCCUPANCY_TIERS:
+        groups = math.floor(ACCOUNT_CAPITAL * occ / margin_avg) if margin_avg > 0 else 0
+        tiers.append({
+            "label": label,
+            "occupancy": occ,
+            "groups": groups,
+            "margin_used": round(groups * margin_avg, 0),
+            "annual_pnl": round(groups * annual_pnl, 0),
+            "ann_on_capital": round(groups * annual_pnl / ACCOUNT_CAPITAL, 6),
+            "dd_yuan": round(groups * dd_yuan, 0),
+            "dd_on_capital": round(groups * dd_yuan / ACCOUNT_CAPITAL, 6),
+            "chase_risk": bool(groups * margin_avg / ACCOUNT_CAPITAL > 0.8),
+        })
+
     n = len(equity)
     split_idx = math.floor(n * (1 - OUT_SPLIT_RATIO))
     split_idx = min(max(split_idx, 1), n - 1)
@@ -102,6 +150,7 @@ def analyze_run(
     out_t = segment_t_stat(out_eq)
     in_ann = annualize(in_pnl, in_years) / margin_avg if margin_avg > 0 else 0.0
     out_ann = annualize(out_pnl, out_years) / margin_avg if margin_avg > 0 else 0.0
+    out_ann_on_capital = annualize(out_pnl, out_years) / ACCOUNT_CAPITAL
 
     confidence = round(
         35 * min(m.t_stat / CONF_T_CAP, 1.0)
@@ -109,8 +158,6 @@ def analyze_run(
         + 25 * min(max(out_ann / CONF_OUT_ANN_CAP, 0.0), 1.0)
         + (15 if out_t >= 1.0 else 0.0)
     )
-
-    calmar = ann_margin / abs(m.max_drawdown) if m.max_drawdown < 0 else None
 
     reasons: list[str] = []
     passed = True
@@ -127,14 +174,23 @@ def analyze_run(
         "n_trades": m.n_trades,
         "pnl_total": round(pnl, 0),
         "margin_avg": round(margin_avg, 0),
+        "annual_pnl": round(annual_pnl, 0),
         "ann_on_margin": round(ann_margin, 6),
-        "max_drawdown": round(m.max_drawdown, 6),
+        "ann_on_capital": round(ann_on_capital, 6),
+        "dd_yuan": round(dd_yuan, 0),
+        "dd_on_capital": round(dd_on_capital, 6),
+        "dd_on_margin": round(dd_on_margin, 6),
         "calmar_on_margin": round(calmar, 2) if calmar is not None else None,
         "max_underwater_days": m.max_underwater_days,
         "win_rate": m.win_rate,
         "profit_ratio": m.profit_ratio,
         "sharpe": m.sharpe,
         "t_stat": m.t_stat,
+        "worst_trade": round(worst_trade, 0),
+        "max_consec_loss": max_consec_loss,
+        "worst_month": round(worst_month, 0),
+        "monthly": monthly,
+        "tiers": tiers,
         "years_span": round(years, 2),
         "start_date": equity.index[0].strftime("%Y-%m-%d"),
         "end_date": equity.index[-1].strftime("%Y-%m-%d"),
@@ -146,6 +202,7 @@ def analyze_run(
         "out_t": round(out_t, 4),
         "in_ann_on_margin": round(in_ann, 6),
         "out_ann_on_margin": round(out_ann, 6),
+        "out_ann_on_capital": round(out_ann_on_capital, 6),
         "confidence": confidence,
         "verdict": verdict,
     }
@@ -158,6 +215,8 @@ def build_chart_data(
     equity = run.daily_equity
     dates = [d.strftime("%Y-%m-%d") for d in equity.index]
     strategy = [round(float(v), 2) for v in equity.values]
+    running_max = equity.cummax()
+    dd_series = [round(float(v) * 100.0, 3) for v in (equity / running_max - 1.0)]
 
     aligned = [e.reindex(equity.index) for e in variety_equities]
     mean_eq = pd.concat(aligned, axis=1).mean(axis=1)
@@ -172,6 +231,7 @@ def build_chart_data(
     return {
         "dates": dates,
         "strategy": strategy,
+        "dd": dd_series,
         "variety_mean": variety_mean,
         "bond": bond,
     }
@@ -208,7 +268,8 @@ def candles_from_bars(
 
 def main() -> int:
     settings = load_settings()
-    config = BacktestConfig()
+    # 回测资金基线即 100 万账户：权益曲线、回撤金额直接就是 100 万账户口径
+    config = BacktestConfig(capital=ACCOUNT_CAPITAL)
 
     # --render-only：复用已保存的 report_data.json 重新渲染（模板改动后无需重算）
     out_json = settings.artifacts / "report_data.json"
@@ -218,6 +279,7 @@ def main() -> int:
         try:
             render_pdf(html_path, html_path.with_suffix(".pdf"))
             print(f"PDF 已生成: {html_path.with_suffix('.pdf')}")
+            stamp_page_numbers(html_path.with_suffix(".pdf"))
         except Exception as exc:
             print(f"PDF 生成失败（HTML 保留）: {exc}")
         return 0
@@ -253,14 +315,28 @@ def main() -> int:
             "candles": candles_from_bars(chain.bars, best_result.trades, config),
         }
 
+    compare = [
+        {
+            "variety": v,
+            "ann_on_capital": d["headline"]["ann_on_capital"],
+            "dd_on_capital": d["headline"]["dd_on_capital"],
+            "t_stat": d["headline"]["t_stat"],
+            "out_t": d["headline"]["out_t"],
+            "confidence": d["headline"]["confidence"],
+        }
+        for v, d in varieties.items()
+    ]
+
     report = {
         "generated": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"),
         "capital": config.capital,
+        "account_capital": ACCOUNT_CAPITAL,
         "lots": config.lots,
         "out_split_ratio": OUT_SPLIT_RATIO,
         "bond_rate": BOND_RATE,
         "pass_t_min": PASS_T_MIN,
         "varieties": varieties,
+        "compare": compare,
         "matrix": matrix_rows,
         "ledger": ledger_rows,
     }
@@ -272,6 +348,7 @@ def main() -> int:
     try:
         render_pdf(html_path, pdf_path)
         print(f"PDF 已生成: {pdf_path}")
+        stamp_page_numbers(pdf_path)
     except Exception as exc:  # Edge 缺失或渲染失败时保留 HTML
         print(f"PDF 生成失败（HTML 保留）: {exc}")
 
@@ -312,6 +389,41 @@ def render_pdf(html_path: Path, pdf_path: Path) -> None:
         timeout=300,
         capture_output=True,
     )
+
+
+def stamp_page_numbers(pdf_path: Path) -> None:
+    """PDF 页码叠加。Chromium 打印不支持 @page 页码，用 pypdf+reportlab 逐页叠底注。"""
+    try:
+        from io import BytesIO
+
+        from pypdf import PdfReader, PdfWriter
+        from reportlab.lib.pagesizes import A4
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+        from reportlab.pdfgen import canvas as rl_canvas
+    except ImportError:
+        print("reportlab/pypdf 不可用，跳过页码")
+        return
+    reader = PdfReader(str(pdf_path))
+    n = len(reader.pages)
+    pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
+    buf = BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=A4)
+    for i in range(n):
+        c.setFont("STSong-Light", 8)
+        c.drawCentredString(A4[0] / 2, 14, f"第 {i + 1} 页 / 共 {n} 页")
+        c.showPage()
+    c.save()
+    buf.seek(0)
+    overlay = PdfReader(buf)
+    writer = PdfWriter(clone_from=str(pdf_path))
+    for page, ov in zip(writer.pages, overlay.pages):
+        page.merge_page(ov)
+    tmp = pdf_path.with_suffix(".tmp.pdf")
+    with tmp.open("wb") as f:
+        writer.write(f)
+    tmp.replace(pdf_path)
+    print(f"页码已叠加: 共 {n} 页")
 
 
 if __name__ == "__main__":

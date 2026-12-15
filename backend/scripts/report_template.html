@@ -17,23 +17,23 @@
   header.report-head h1 { font-size: 22px; margin: 0 0 6px; }
   header.report-head .sub { color: var(--muted); font-size: 12px; }
   .caliber { background: #f4f6fa; border-left: 4px solid var(--accent); padding: 10px 14px;
-             font-size: 12px; color: #33415c; margin-bottom: 24px; line-height: 1.8; }
+             font-size: 12px; color: #33415c; margin-bottom: 20px; line-height: 1.8; }
   h2 { font-size: 16px; border-left: 5px solid var(--accent); padding-left: 10px;
        margin: 34px 0 12px; page-break-after: avoid; }
   h3 { font-size: 14px; margin: 18px 0 8px; page-break-after: avoid; }
-  .cards { display: flex; flex-wrap: wrap; gap: 12px; }
-  .card { flex: 1 1 200px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-  .card .vname { font-size: 15px; font-weight: 700; }
-  .card .params { color: var(--muted); font-size: 11px; margin: 2px 0 8px; }
-  .card .kv { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 0; }
-  .card .kv b { font-weight: 600; }
-  .conf-badge { display: inline-block; border-radius: 10px; padding: 1px 10px; color: #fff;
-                font-size: 11px; font-weight: 600; }
+  .conclusion { background: #f4f6fa; border-left: 4px solid var(--accent); padding: 12px 16px;
+                line-height: 2.1; font-size: 13px; margin: 10px 0 16px; page-break-inside: avoid; }
+  .core-cards { display: flex; gap: 12px; margin: 14px 0; }
+  .core-card { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 14px; text-align: center; }
+  .core-card .lab { color: var(--muted); font-size: 12px; }
+  .core-card .val { font-size: 24px; font-weight: 700; color: var(--accent); margin-top: 4px; }
   table { border-collapse: collapse; width: 100%; font-size: 12px; margin: 10px 0 16px; }
   th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: right; white-space: nowrap; }
   th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: center; }
   th { background: #eef1f6; font-weight: 600; }
   tbody tr:nth-child(even) { background: #fafbfc; }
+  table.sens { font-size: 12px; }
+  table.sens caption { caption-side: top; text-align: left; font-size: 12px; color: var(--muted); padding-bottom: 4px; }
   .verdict-pass { color: #1e7e3e; font-weight: 600; }
   .verdict-fail { color: #b02a37; }
   .chart-block { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 6px;
@@ -41,7 +41,10 @@
   .chart-block canvas { display: block; width: 100%; }
   .legend { display: flex; gap: 18px; font-size: 11px; color: var(--muted); padding: 4px 2px 8px; }
   .legend i { display: inline-block; width: 18px; height: 3px; margin-right: 5px; vertical-align: middle; }
+  .legend i.bar { height: 10px; }
   .note { font-size: 11.5px; color: var(--muted); margin: 4px 0 10px; line-height: 1.7; }
+  .detail-row { display: flex; gap: 16px; align-items: flex-start; }
+  .detail-row > div { min-width: 0; }
   #tooltip { position: fixed; display: none; background: rgba(30,36,48,.94); color: #fff;
              font-size: 11px; padding: 6px 9px; border-radius: 6px; pointer-events: none;
              z-index: 10; line-height: 1.6; white-space: nowrap; }
@@ -49,7 +52,12 @@
               border-top: 1px solid var(--line); padding-top: 12px; }
   .newpage { page-break-before: always; }
   @page { size: A4; margin: 10mm; }
-  @media print { body { font-size: 11px; } .page { padding: 0; max-width: none; } }
+  @media print {
+    body { font-size: 11px; }
+    .page { padding: 0; max-width: none; }
+    table { font-size: 8.5px; }
+    th, td { padding: 3px 4px; white-space: normal; }
+  }
 </style>
 </head>
 <body>
@@ -61,35 +69,70 @@
 
   <div class="caliber">
     <b>口径声明：</b>
-    年化 = 盈亏 ÷ 占用保证金（线性年化）｜ 固定 1 手 ｜ 对照账户 200 万 ｜
-    滑点 = 固定 1 跳 + 手续费（成交额 0.23‱，无成交额字段用 bar 均价×成交量代理）+ 成交量约束（≤当根成交量 10%）｜
+    年化（保证金口径）= 盈亏 ÷ 占用保证金 ÷ 年数（线性年化）｜ 回撤 = 权益回撤 ÷ 占用保证金 ｜
+    资金口径 = <b>100 万账户（每品种独立测算，互不共用资金）</b>：资金年化 = 年化盈亏金额 ÷ 100 万，资金回撤 = 回撤金额 ÷ 100 万 ｜
+    固定 1 手 ｜ 滑点 = 固定 1 跳 + 手续费（成交额 0.23‱，无成交额字段用 bar 均价×成交量代理）+ 成交量约束（≤当根成交量 10%）｜
     信号 bar t 收盘算出、t+1 开盘成交（防偷看未来）｜ 换月日剔除、前一日禁开仓（平仓不受限）｜
     价差 = 远月 − 近月（绝对价差）｜ 样本外 = 时间后 30% ｜ 基准三线 = 策略 / 同品种参数均值 / 国债（固定年化 2%，近似）
   </div>
 
-  <h2>一、品种头条摘要（每品种取全样本 t 值最优参数）</h2>
-  <div class="cards" id="summary-cards"></div>
+  <!-- ============ 精简版（首页一屏读完） ============ -->
+  <h2>〇、结论（精简版）</h2>
+  <div id="conclusion" class="conclusion"></div>
+  <div class="core-cards" id="core-cards"></div>
 
+  <div class="chart-block">
+    <div class="legend">
+      <span><i style="background:var(--red)"></i>策略权益</span>
+      <span><i style="background:var(--purple)"></i>同品种参数均值</span>
+      <span><i style="background:var(--gray)"></i>国债 <span id="bond-pct1"></span>（近似）</span>
+      <span><i style="background:#b8bec8"></i>100 万资金基线</span>
+    </div>
+    <canvas id="eq-best" height="240"></canvas>
+  </div>
+
+  <div class="chart-block">
+    <div class="legend"><span><i style="background:var(--red)"></i>资金回撤（相对权益高点，%）</span></div>
+    <canvas id="dd-best" height="170"></canvas>
+  </div>
+
+  <h3>100 万账户资金档位（每品种独立测算，手数线性近似）</h3>
+  <div id="tier-table"></div>
+  <div class="note">资金档位由当前资金约束倒推：可开组数 = ⌊100 万 × 占用比例 ÷ 单组平均保证金⌋。档位收益/回撤 = 组数 × 单组指标（线性近似，忽略流动性边际约束）。年化低于国债 2% 的品种，资金效率不及国债。</div>
+
+  <!-- ============ 详细版 ============ -->
+  <h2 class="newpage">一、跨品种对比（100 万资金口径，各取全样本 t 值最优参数）</h2>
+  <div class="chart-block">
+    <div class="legend">
+      <span><i class="bar" style="background:var(--accent)"></i>100 万资金年化</span>
+      <span><i class="bar" style="background:var(--red)"></i>资金最大回撤</span>
+    </div>
+    <canvas id="cmp" height="240"></canvas>
+  </div>
+
+  <h2>二、品种详情（指标全表 + 补充图表）</h2>
   <div id="variety-sections"></div>
 
-  <h2 class="newpage">二、品种参数矩阵（不平均，全部 16 组并列）</h2>
-  <div class="note">每行 = 一组独立试验。年化均为「盈亏÷占用保证金」口径；最大回撤为资金权益口径。</div>
+  <h2 class="newpage">三、品种参数矩阵（不平均，全部 16 组并列）</h2>
+  <div class="note">每行 = 一组独立试验。年化给出资金口径（÷100 万）与保证金口径（÷占用保证金）两列；回撤为 100 万资金口径。</div>
   <div id="matrix-table"></div>
 
-  <h2>三、试验台账（含未过门槛试验，全部记录）</h2>
+  <h2>四、试验台账（含未过门槛试验，全部记录）</h2>
   <div class="note">通过标准：全样本 t ≥ 1.5 且 样本外不亏损。未通过试验保留完整记录以供复盘。</div>
   <div id="ledger-table"></div>
 
   <div class="footnote">
-    <b>可信度（0–100）公式：</b>35×min(t/2.5, 1) + 25×min(回合数/100, 1) + 25×min(样本外年化/8%, 1)（下限 0）+ 15×[样本外 t ≥ 1]。
+    <b>口径自证：</b>年化 = 盈亏 ÷ 占用保证金（线性年化）；回撤 = 权益回撤 ÷ 占用保证金；卡玛 = 保证金年化 ÷ 保证金回撤。
+    资金口径按 100 万账户折算：资金年化 = 年化盈亏金额 ÷ 100 万；资金回撤 = 回撤金额 ÷ 100 万。
+    国债 2% 为近似对照线：资金口径年化低于 2%，说明该品种资金效率不及国债（跨期套利保证金占用低但单组利润薄，属常见现象）。
     <br>
-    <b>卡玛（中文备注）：</b>卡玛比率 = 年化收益率（保证金口径）÷ |最大回撤（资金权益口径）|。因对照账户 200 万远大于 1 手保证金占用，资金口径回撤极小，卡玛数值偏高，宜与同品种其他参数横向比较。
+    <b>可信度（0–100）公式：</b>35×min(t/2.5, 1) + 25×min(回合数/100, 1) + 25×min(样本外年化/8%, 1)（下限 0）+ 15×[样本外 t ≥ 1]。
     <br>
     <b>盈亏比：</b>平均每笔盈利 ÷ 平均每笔亏损（非夏普）。
     <br>
     <b>数据说明：</b>股指 1 分钟线（含月份目录）；数据无成交额字段，以（高+低+收+开）/4 × 成交量代理；日线数据来自天勤。样本外长度为交易日数。
     <br>
-    <b>防偷看未来声明：</b>信号仅用 t 收盘及以前数据（σ 截断上限只用上一时点 σ）；成交固定在 t+1 开盘。
+    <b>防偷看未来声明：</b>信号仅用 t 收盘及以前数据（σ 截断上限只用上一时点 σ）；成交固定在 t+1 开盘。资金档位为静态资金约束计算，不使用未来收益信息。
   </div>
 </div>
 <div id="tooltip"></div>
@@ -124,47 +167,106 @@ function prepCanvas(cv) {
 }
 
 $("#gen-date").textContent = "生成时间：" + DATA.generated +
-  "｜对照账户 " + fmtW(DATA.capital) + "｜固定 " + DATA.lots + " 手｜样本外 = 时间后 " + (DATA.out_split_ratio * 100) + "%";
+  "｜资金口径 100 万账户（每品种独立测算）｜固定 " + DATA.lots + " 手｜样本外 = 时间后 " + (DATA.out_split_ratio * 100) + "%";
+$("#bond-pct1").textContent = (DATA.bond_rate * 100) + "%";
 
-/* ---------- 头条摘要卡 ---------- */
+/* ---------- 〇、结论 + 3 核心数 + 2 主图 ---------- */
 (function () {
-  const box = $("#summary-cards");
-  for (const [v, d] of Object.entries(DATA.varieties)) {
-    const h = d.headline;
+  const best = DATA.compare.reduce((a, b) => (b.ann_on_capital > a.ann_on_capital ? b : a));
+  const d = DATA.varieties[best.variety], h = d.headline;
+  const cons = h.tiers[0];
+  $("#conclusion").innerHTML =
+    "四个品种各自按 <b>100 万账户</b>独立测算（互不共用资金）。资金年化最高的是 <b>" + best.variety +
+    "</b>：开 1 组一年约赚 <b>" + fmtW(h.annual_pnl) + " 元</b>，折合 100 万资金年化 <b>" + fmtPct(h.ann_on_capital) +
+    "</b>，资金最大回撤 <b>" + fmtPct(h.dd_on_capital) + "</b>，t 值 <b>" + h.t_stat.toFixed(2) + "</b>（样本外 " +
+    h.out_t.toFixed(2) + "），可信度 " + h.confidence + "/100。建议按保守档起步：占用 " + (cons.occupancy * 100) +
+    "% 资金，开 " + cons.groups + " 组。<b>失效条件：</b>样本外 t 跌破 1.0，或账户回撤超过 10%，即停止该品种。";
+
+  const cards = [
+    ["100 万资金年化（1 组）", fmtPct(h.ann_on_capital)],
+    ["资金最大回撤（1 组）", fmtPct(h.dd_on_capital)],
+    ["t 值（全样本 / 样本外）", h.t_stat.toFixed(2) + " / " + h.out_t.toFixed(2)],
+  ];
+  for (const [lab, val] of cards) {
     const el = document.createElement("div");
-    el.className = "card";
-    el.innerHTML =
-      '<div class="vname">' + v + ' <span class="conf-badge" style="background:' + confColor(h.confidence) + '">可信度 ' + h.confidence + '</span></div>' +
-      '<div class="params">entry_z=' + h.entry_z + " / exit_z=" + h.exit_z + "｜回合 " + h.n_trades + "</div>" +
-      '<div class="kv"><span>年化（保证金口径）</span><b>' + fmtPct(h.ann_on_margin) + "</b></div>" +
-      '<div class="kv"><span>总盈亏</span><b>' + fmtW(h.pnl_total) + "</b></div>" +
-      '<div class="kv"><span>t 值（全样本 / 样本外）</span><b>' + h.t_stat.toFixed(2) + " / " + h.out_t.toFixed(2) + "</b></div>" +
-      '<div class="kv"><span>最大回撤</span><b>' + fmtPct(h.max_drawdown) + "</b></div>" +
-      '<div class="kv"><span>胜率 / 盈亏比</span><b>' + fmtPct(h.win_rate, 1) + " / " + fmtNum(h.profit_ratio) + "</b></div>" +
-      '<div class="kv"><span>样本外长度</span><b>' + h.out_days + " 个交易日</b></div>";
-    box.appendChild(el);
+    el.className = "core-card";
+    el.innerHTML = '<div class="lab">' + lab + '</div><div class="val">' + val + "</div>";
+    $("#core-cards").appendChild(el);
   }
+  drawLineChart($("#eq-best"), d.equity);
+  drawDrawdownChart($("#dd-best"), d.equity);
 })();
 
-/* ---------- 每品种区块 ---------- */
+/* ---------- 100 万资金档位表 ---------- */
+(function () {
+  let html = '<table><thead><tr><th>品种</th><th>档位</th><th>资金占用</th><th>可开组数</th><th>占用保证金</th>' +
+    '<th>年化盈亏</th><th>100 万年化</th><th>100 万最大回撤</th><th>备注</th></tr></thead><tbody>';
+  for (const [v, d] of Object.entries(DATA.varieties)) {
+    for (const t of d.headline.tiers) {
+      html += "<tr><td>" + v + "</td><td>" + t.label + "</td><td>" + (t.occupancy * 100) + "%</td><td>" +
+        t.groups + " 组</td><td>" + fmtW(t.margin_used) + " 元</td><td>" + fmtW(t.annual_pnl) + " 元</td><td><b>" +
+        fmtPct(t.ann_on_capital) + "</b></td><td>" + fmtPct(t.dd_on_capital) + "</td><td>" +
+        (t.groups === 0 ? '<span class="verdict-fail">保证金不足，无法开仓</span>'
+          : t.chase_risk ? '<span class="verdict-fail">占用超 80%，追保风险</span>' : "") + "</td></tr>";
+    }
+  }
+  $("#tier-table").innerHTML = html + "</tbody></table>";
+})();
+
+/* ---------- 一、跨品种对比棒图 ---------- */
+(function () {
+  drawBarCompare($("#cmp"), DATA.compare);
+})();
+
+/* ---------- 二、每品种详情 ---------- */
 const METRIC_LABELS = [
+  ["100 万资金年化（1 组）", (h) => fmtPct(h.ann_on_capital)],
+  ["100 万资金最大回撤（1 组）", (h) => fmtPct(h.dd_on_capital)],
+  ["1 组年化盈亏金额", (h) => fmtW(h.annual_pnl) + " 元"],
   ["年化（盈亏÷保证金）", (h) => fmtPct(h.ann_on_margin)],
+  ["回撤（权益回撤÷保证金）", (h) => fmtPct(h.dd_on_margin)],
+  ["卡玛（保证金年化÷保证金回撤）", (h) => fmtNum(h.calmar_on_margin)],
   ["总盈亏", (h) => fmtW(h.pnl_total)],
-  ["平均占用保证金", (h) => fmtW(h.margin_avg)],
-  ["最大回撤（资金口径）", (h) => fmtPct(h.max_drawdown)],
-  ["卡玛（年化÷回撤）", (h) => fmtNum(h.calmar_on_margin)],
+  ["平均占用保证金（1 组）", (h) => fmtW(h.margin_avg)],
   ["最长水下天数", (h) => h.max_underwater_days + " 天"],
   ["胜率", (h) => fmtPct(h.win_rate, 1)],
   ["盈亏比（平均盈÷平均亏）", (h) => fmtNum(h.profit_ratio)],
   ["夏普比率", (h) => fmtNum(h.sharpe)],
   ["t 值（全样本）", (h) => fmtNum(h.t_stat)],
+  ["单笔最大亏损", (h) => fmtW(h.worst_trade) + " 元"],
+  ["最长连续亏损回合", (h) => h.max_consec_loss + " 回合"],
+  ["最差单月", (h) => fmtW(h.worst_month) + " 元"],
   ["样本外长度", (h) => h.out_days + " 个交易日（" + h.out_start + " 起）"],
   ["样本外 t 值", (h) => fmtNum(h.out_t)],
   ["样本外年化（保证金口径）", (h) => fmtPct(h.out_ann_on_margin)],
+  ["样本外年化（100 万口径）", (h) => fmtPct(h.out_ann_on_capital)],
   ["样本内 / 样本外盈亏", (h) => fmtW(h.in_pnl) + " / " + fmtW(h.out_pnl)],
   ["回测区间", (h) => h.start_date + " ~ " + h.end_date + "（" + h.years_span + " 年）"],
   ["可信度", (h) => h.confidence + " / 100"],
 ];
+
+function sensTableHtml(v) {
+  const rows = DATA.matrix.filter((r) => r.variety === v);
+  const entries = [...new Set(rows.map((r) => r.entry_z))];
+  const exits = [...new Set(rows.map((r) => r.exit_z))];
+  const vals = rows.map((r) => r.ann_on_capital);
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  let html = '<table class="sens"><caption>参数敏感度（100 万资金年化，颜色越深越高）</caption><thead><tr><th>entry_z \\ exit_z</th>';
+  for (const xz of exits) html += "<th>" + xz + "</th>";
+  html += "</tr></thead><tbody>";
+  for (const ez of entries) {
+    html += "<tr><th>" + ez + "</th>";
+    for (const xz of exits) {
+      const r = rows.find((q) => q.entry_z === ez && q.exit_z === xz);
+      if (!r) { html += "<td>—</td>"; continue; }
+      const t = hi === lo ? 0 : (r.ann_on_capital - lo) / (hi - lo);
+      html += '<td style="background:rgba(36,86,166,' + (0.12 + 0.7 * t).toFixed(2) + ");color:" +
+        (t > 0.55 ? "#fff" : "inherit") + '"><b>' + fmtPct(r.ann_on_capital) + "</b></td>";
+    }
+    html += "</tr>";
+  }
+  return html + "</tbody></table>";
+}
 
 (function () {
   const host = $("#variety-sections");
@@ -172,18 +274,28 @@ const METRIC_LABELS = [
     const sec = document.createElement("section");
     sec.className = "newpage";
     const h = d.headline;
-    let table = "<table><tbody>";
+    let table = '<table><caption style="caption-side:top;text-align:left;color:var(--muted);padding-bottom:4px">指标全表（23 项）</caption><tbody>';
     for (const [label, fn] of METRIC_LABELS) {
-      table += '<tr><td style="text-align:left;width:40%">' + label + "</td><td>" + fn(h) + "</td></tr>";
+      table += '<tr><td style="text-align:left;width:52%">' + label + "</td><td>" + fn(h) + "</td></tr>";
     }
     table += "</tbody></table>";
     sec.innerHTML =
-      "<h2>" + v + " · 策略详情（entry=" + h.entry_z + "，exit=" + h.exit_z + "）</h2>" + table +
+      "<h2>" + v + " · 品种详情（entry=" + h.entry_z + "，exit=" + h.exit_z + "）</h2>" +
+      '<div class="detail-row"><div style="flex:1.15">' + table + "</div>" +
+      '<div style="flex:0.85">' + sensTableHtml(v) + "</div></div>" +
       '<div class="chart-block"><div class="legend">' +
       '<span><i style="background:var(--red)"></i>策略权益</span>' +
       '<span><i style="background:var(--purple)"></i>同品种参数均值</span>' +
-      '<span><i style="background:var(--gray)"></i>国债 ' + (DATA.bond_rate * 100) + "%（近似）</span></div>" +
-      '<canvas id="eq-' + v + '" height="260"></canvas></div>' +
+      '<span><i style="background:var(--gray)"></i>国债 ' + (DATA.bond_rate * 100) + "%（近似）</span>" +
+      '<span><i style="background:#b8bec8"></i>100 万资金基线</span></div>' +
+      '<canvas id="eq-' + v + '" height="240"></canvas></div>' +
+      '<div class="chart-block"><div class="legend"><span><i style="background:var(--red)"></i>资金回撤（相对权益高点，%）</span></div>' +
+      '<canvas id="dd-' + v + '" height="160"></canvas></div>' +
+      '<div class="chart-block"><div class="legend"><span><i class="bar" style="background:var(--up)"></i>盈利月</span>' +
+      '<span><i class="bar" style="background:var(--down)"></i>亏损月</span>' +
+      '<span style="margin-left:auto">颜色深浅 = 盈亏金额相对最大单月盈亏的强度</span></div>' +
+      '<canvas id="mh-' + v + '" height="' + (24 + 24 * new Set(d.equity.dates.map((s) => s.slice(0, 4))).size) + '"></canvas>' +
+      '<div class="note">月度盈亏热力图：行 = 年份，列 = 月份；悬停查看金额。</div></div>' +
       '<div class="chart-block"><div class="legend">' +
       '<span><i style="background:var(--up)"></i>阳线</span>' +
       '<span><i style="background:var(--down)"></i>阴线</span>' +
@@ -195,18 +307,21 @@ const METRIC_LABELS = [
       '<div class="note">价差 K 线：O=远开−近开，C=远收−近收，H=远高−近低，L=远低−近高；换月段落跳变处为合约对切换，图中如实展示。</div></div>';
     host.appendChild(sec);
     drawLineChart($("#eq-" + v), d.equity);
+    drawDrawdownChart($("#dd-" + v), d.equity);
+    drawMonthlyHeat($("#mh-" + v), h.monthly);
     drawCandleChart($("#k-" + v), d.candles);
   }
 })();
 
-/* ---------- 矩阵表 ---------- */
+/* ---------- 三、矩阵表 ---------- */
 (function () {
   const cols = [
     ["品种", (r) => r.variety], ["entry_z", (r) => r.entry_z], ["exit_z", (r) => r.exit_z],
     ["回合数", (r) => r.n_trades], ["胜率", (r) => fmtPct(r.win_rate, 1)],
     ["盈亏比", (r) => fmtNum(r.profit_ratio)], ["总盈亏", (r) => fmtW(r.pnl_total)],
-    ["平均保证金", (r) => fmtW(r.margin_avg)], ["年化(保证金)", (r) => fmtPct(r.ann_on_margin)],
-    ["最大回撤", (r) => fmtPct(r.max_drawdown)], ["卡玛", (r) => fmtNum(r.calmar_on_margin)],
+    ["平均保证金", (r) => fmtW(r.margin_avg)], ["年化(100万)", (r) => fmtPct(r.ann_on_capital)],
+    ["年化(保证金)", (r) => fmtPct(r.ann_on_margin)],
+    ["回撤(100万)", (r) => fmtPct(r.dd_on_capital)], ["卡玛", (r) => fmtNum(r.calmar_on_margin)],
     ["最长水下(天)", (r) => r.max_underwater_days], ["夏普", (r) => fmtNum(r.sharpe)],
     ["t 值", (r) => fmtNum(r.t_stat)], ["样本外t", (r) => fmtNum(r.out_t)],
     ["样本外年化", (r) => fmtPct(r.out_ann_on_margin)], ["可信度", (r) => r.confidence],
@@ -214,14 +329,15 @@ const METRIC_LABELS = [
   $("#matrix-table").innerHTML = tableHtml(DATA.matrix, cols);
 })();
 
-/* ---------- 试验台账 ---------- */
+/* ---------- 四、试验台账 ---------- */
 (function () {
   const cols = [
     ["品种", (r) => r.variety], ["entry_z", (r) => r.entry_z], ["exit_z", (r) => r.exit_z],
     ["回合数", (r) => r.n_trades], ["t 值", (r) => fmtNum(r.t_stat)],
     ["样本外t", (r) => fmtNum(r.out_t)], ["总盈亏", (r) => fmtW(r.pnl_total)],
     ["样本内盈亏", (r) => fmtW(r.in_pnl)], ["样本外盈亏", (r) => fmtW(r.out_pnl)],
-    ["年化(保证金)", (r) => fmtPct(r.ann_on_margin)], ["可信度", (r) => r.confidence],
+    ["年化(100万)", (r) => fmtPct(r.ann_on_capital)], ["年化(保证金)", (r) => fmtPct(r.ann_on_margin)],
+    ["可信度", (r) => r.confidence],
     ["结论", (r) => '<span class="' + (r.verdict === "通过" ? "verdict-pass" : "verdict-fail") + '">' + r.verdict + "</span>"],
   ];
   $("#ledger-table").innerHTML = tableHtml(DATA.ledger, cols);
@@ -270,7 +386,7 @@ function drawLineChart(cv, eq) {
   }
   // 资金基线
   ctx.setLineDash([4, 4]); ctx.strokeStyle = "#b8bec8";
-  ctx.beginPath(); ctx.moveTo(PAD.l, Y(DATA.capital)); ctx.lineTo(w - PAD.r, Y(DATA.capital)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(PAD.l, Y(DATA.account_capital)); ctx.lineTo(w - PAD.r, Y(DATA.account_capital)); ctx.stroke();
   ctx.setLineDash([]);
 
   cv.addEventListener("mousemove", (ev) => {
@@ -290,6 +406,144 @@ function drawLineChart(cv, eq) {
     ]);
   });
   cv.addEventListener("mouseleave", () => { hideTip(); drawLineChart(cv, eq); });
+}
+
+function drawDrawdownChart(cv, eq) {
+  const { ctx, w, h } = prepCanvas(cv);
+  const dates = eq.dates, dd = eq.dd, N = dates.length;
+  const lo = Math.min(...dd, -0.001), hi = 0;
+  const pw = w - PAD.l - PAD.r, ph = h - PAD.t - PAD.b;
+  const X = (i) => PAD.l + (i / (N - 1)) * pw;
+  const Y = (v) => PAD.t + ((hi - v) / (hi - lo)) * ph;
+
+  ctx.font = "11px sans-serif"; ctx.fillStyle = "#6b7280"; ctx.strokeStyle = "#e2e5ea"; ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const v = hi + (lo - hi) * (g / 4), y = Y(v);
+    ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(w - PAD.r, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(v.toFixed(1) + "%", PAD.l - 6, y + 4);
+  }
+  const tickN = 6;
+  for (let g = 0; g < tickN; g++) {
+    const i = Math.floor((g / (tickN - 1)) * (N - 1));
+    ctx.textAlign = "center"; ctx.fillText(dates[i], X(i), h - 6);
+  }
+  // 回撤区域填充
+  const grad = ctx.createLinearGradient(0, PAD.t, 0, PAD.t + ph);
+  grad.addColorStop(0, "rgba(192,57,43,0.08)");
+  grad.addColorStop(1, "rgba(192,57,43,0.40)");
+  ctx.beginPath();
+  for (let i = 0; i < N; i++) { const x = X(i), y = Y(dd[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.lineTo(X(N - 1), Y(0)); ctx.lineTo(X(0), Y(0)); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  // 回撤曲线与零线
+  ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 1.4; ctx.beginPath();
+  for (let i = 0; i < N; i++) { const x = X(i), y = Y(dd[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.stroke();
+  ctx.strokeStyle = "#9aa1ac"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(PAD.l, Y(0)); ctx.lineTo(w - PAD.r, Y(0)); ctx.stroke();
+
+  cv.addEventListener("mousemove", (ev) => {
+    const rect = cv.getBoundingClientRect();
+    const mx = ev.clientX - rect.left;
+    const i = Math.max(0, Math.min(N - 1, Math.round(((mx - PAD.l) / pw) * (N - 1))));
+    drawDrawdownChart(cv, eq);
+    const ctx2 = cv.getContext("2d");
+    ctx2.strokeStyle = "#999"; ctx2.setLineDash([3, 3]);
+    ctx2.beginPath(); ctx2.moveTo(X(i), PAD.t); ctx2.lineTo(X(i), h - PAD.b); ctx2.stroke();
+    ctx2.setLineDash([]);
+    showTip(ev.clientX, ev.clientY, [
+      "<b>" + dates[i] + "</b>",
+      "资金回撤：" + dd[i].toFixed(2) + "%（相对权益高点）",
+      "权益：" + fmtW(eq.strategy[i]),
+    ]);
+  });
+  cv.addEventListener("mouseleave", () => { hideTip(); drawDrawdownChart(cv, eq); });
+}
+
+function drawMonthlyHeat(cv, monthly) {
+  const { ctx, w, h } = prepCanvas(cv);
+  const years = [...new Set(monthly.map((m) => m.ym.slice(0, 4)))];
+  const byKey = {};
+  for (const m of monthly) byKey[m.ym] = m.pnl;
+  const maxAbs = Math.max(...monthly.map((m) => Math.abs(m.pnl)), 1);
+  const PADL = 52, PADT = 24;
+  const cw = (w - PADL - 8) / 12, ch = (h - PADT - 8) / years.length;
+  ctx.font = "11px sans-serif";
+  ctx.fillStyle = "#6b7280"; ctx.textAlign = "center";
+  for (let mi = 0; mi < 12; mi++) ctx.fillText(mi + 1 + "月", PADL + cw * (mi + 0.5), PADT - 8);
+  years.forEach((y, yi) => {
+    ctx.fillStyle = "#6b7280"; ctx.textAlign = "right";
+    ctx.fillText(y, PADL - 6, PADT + ch * yi + ch / 2 + 4);
+    for (let mi = 0; mi < 12; mi++) {
+      const key = y + "-" + String(mi + 1).padStart(2, "0");
+      const v = byKey[key];
+      const x = PADL + cw * mi, yy = PADT + ch * yi;
+      if (v === undefined) { ctx.fillStyle = "#f3f4f6"; ctx.fillRect(x + 1, yy + 1, cw - 2, ch - 2); continue; }
+      const a = 0.12 + 0.88 * Math.abs(v) / maxAbs;
+      ctx.fillStyle = v >= 0 ? "rgba(216,76,61," + a.toFixed(3) + ")" : "rgba(30,158,90," + a.toFixed(3) + ")";
+      ctx.fillRect(x + 1, yy + 1, cw - 2, ch - 2);
+    }
+  });
+  cv.addEventListener("mousemove", (ev) => {
+    const rect = cv.getBoundingClientRect();
+    const mx = ev.clientX - rect.left - PADL, my = ev.clientY - rect.top - PADT;
+    const mi = Math.floor(mx / cw), yi = Math.floor(my / ch);
+    if (mi < 0 || mi > 11 || yi < 0 || yi >= years.length) { hideTip(); return; }
+    const key = years[yi] + "-" + String(mi + 1).padStart(2, "0");
+    const v = byKey[key];
+    if (v === undefined) { hideTip(); return; }
+    showTip(ev.clientX, ev.clientY, ["<b>" + key + "</b>", "盈亏：" + fmtW(v) + " 元"]);
+  });
+  cv.addEventListener("mouseleave", hideTip);
+}
+
+function drawBarCompare(cv, rows) {
+  const { ctx, w, h } = prepCanvas(cv);
+  const pw = w - PAD.l - PAD.r, ph = h - PAD.t - PAD.b;
+  const ann = rows.map((r) => r.ann_on_capital * 100);
+  const dds = rows.map((r) => -r.dd_on_capital * 100);
+  let hi = Math.max(...ann, 0), lo = Math.min(...dds, 0);
+  const padV = Math.max((hi - lo) * 0.12, 0.5); hi += padV; lo -= padV;
+  const Y = (v) => PAD.t + (1 - (v - lo) / (hi - lo)) * ph;
+  const zero = Y(0);
+
+  ctx.font = "11px sans-serif"; ctx.fillStyle = "#6b7280"; ctx.strokeStyle = "#e2e5ea"; ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const v = lo + (hi - lo) * (g / 4), y = Y(v);
+    ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(w - PAD.r, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(v.toFixed(1) + "%", PAD.l - 6, y + 4);
+  }
+  ctx.strokeStyle = "#9aa1ac";
+  ctx.beginPath(); ctx.moveTo(PAD.l, zero); ctx.lineTo(w - PAD.r, zero); ctx.stroke();
+
+  const groupW = pw / rows.length;
+  rows.forEach((r, i) => {
+    const cx = PAD.l + groupW * (i + 0.5);
+    const bw = Math.min(groupW * 0.22, 46);
+    const a = r.ann_on_capital * 100, d = -r.dd_on_capital * 100;
+    ctx.fillStyle = "#2456a6";
+    ctx.fillRect(cx - bw - 3, Math.min(Y(a), zero), bw, Math.abs(Y(a) - zero));
+    ctx.fillStyle = "#c0392b";
+    ctx.fillRect(cx + 3, Math.min(Y(d), zero), bw, Math.abs(Y(d) - zero));
+    ctx.fillStyle = "#1f2430"; ctx.textAlign = "center";
+    ctx.fillText(r.variety, cx, h - 6);
+  });
+
+  cv.addEventListener("mousemove", (ev) => {
+    const rect = cv.getBoundingClientRect();
+    const frac = ((ev.clientX - rect.left) - PAD.l) / pw;
+    const i = Math.round(frac * rows.length - 0.5);
+    if (i < 0 || i >= rows.length) { hideTip(); return; }
+    const r = rows[i];
+    showTip(ev.clientX, ev.clientY, [
+      "<b>" + r.variety + "</b>",
+      "100 万年化：" + fmtPct(r.ann_on_capital),
+      "资金最大回撤：" + fmtPct(r.dd_on_capital),
+      "t 值：" + r.t_stat.toFixed(2) + "（样本外 " + r.out_t.toFixed(2) + "）",
+      "可信度：" + r.confidence,
+    ]);
+  });
+  cv.addEventListener("mouseleave", hideTip);
 }
 
 function drawCandleChart(cv, cd) {
