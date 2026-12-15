@@ -1,0 +1,22 @@
+{
+  "variety": "IF",
+  "params": {
+    "entry_z": 1.5,
+    "exit_z": 0.4,
+    "slippage_ticks_self": 1.0,
+    "slippage_virtual": 2.0
+  },
+  "self_engine": {
+    "n_trades": 80,
+    "pnl_total": 157583.0,
+    "win_rate": 0.775,
+    "t_stat": 2.1409
+  },
+  "vnpy_engine": {
+    "n_trades": 160,
+    "n_rounds": 80,
+    "pnl_total": 143215.0
+  },
+  "equity_corr": 0.9961,
+  "verdict": "PASS"
+}

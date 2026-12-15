@@ -36,7 +36,9 @@ def run_calendar_spread(
 ) -> SpreadRun:
     chain = build_pair_chain(settings, variety)
     bars = chain.bars
-    spread = np.log(bars["far_close"] / bars["near_close"])
+    # 价差 = 绝对价差（远月 − 近月）。与 vn.py 对账工位的虚拟价差合约保持同一序列，
+    # 保证虚拟合约盈亏 ≡ 两腿盈亏；z 在窗口内标准化，可吸收价差水平的长期漂移。
+    spread = bars["far_close"] - bars["near_close"]
     signal_config = SignalConfig(
         mean_window=params.mean_window,
         sigma_window=params.sigma_window,
