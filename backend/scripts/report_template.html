@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>量化投研平台 · 跨期价差策略报告</title>
+<style>
+  :root {
+    --ink: #1f2430; --muted: #6b7280; --line: #e2e5ea;
+    --red: #c0392b; --purple: #8e44ad; --gray: #7f8c8d;
+    --up: #d84c3d; --down: #1e9e5a; --accent: #2456a6;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: var(--ink);
+         margin: 0; background: #fff; font-size: 13px; }
+  .page { max-width: 900px; margin: 0 auto; padding: 28px 32px; }
+  header.report-head { border-bottom: 3px solid var(--accent); padding-bottom: 14px; margin-bottom: 20px; }
+  header.report-head h1 { font-size: 22px; margin: 0 0 6px; }
+  header.report-head .sub { color: var(--muted); font-size: 12px; }
+  .caliber { background: #f4f6fa; border-left: 4px solid var(--accent); padding: 10px 14px;
+             font-size: 12px; color: #33415c; margin-bottom: 24px; line-height: 1.8; }
+  h2 { font-size: 16px; border-left: 5px solid var(--accent); padding-left: 10px;
+       margin: 34px 0 12px; page-break-after: avoid; }
+  h3 { font-size: 14px; margin: 18px 0 8px; page-break-after: avoid; }
+  .cards { display: flex; flex-wrap: wrap; gap: 12px; }
+  .card { flex: 1 1 200px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .vname { font-size: 15px; font-weight: 700; }
+  .card .params { color: var(--muted); font-size: 11px; margin: 2px 0 8px; }
+  .card .kv { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 0; }
+  .card .kv b { font-weight: 600; }
+  .conf-badge { display: inline-block; border-radius: 10px; padding: 1px 10px; color: #fff;
+                font-size: 11px; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; margin: 10px 0 16px; }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: center; }
+  th { background: #eef1f6; font-weight: 600; }
+  tbody tr:nth-child(even) { background: #fafbfc; }
+  .verdict-pass { color: #1e7e3e; font-weight: 600; }
+  .verdict-fail { color: #b02a37; }
+  .chart-block { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 6px;
+                 margin: 12px 0 22px; page-break-inside: avoid; }
+  .chart-block canvas { display: block; width: 100%; }
+  .legend { display: flex; gap: 18px; font-size: 11px; color: var(--muted); padding: 4px 2px 8px; }
+  .legend i { display: inline-block; width: 18px; height: 3px; margin-right: 5px; vertical-align: middle; }
+  .note { font-size: 11.5px; color: var(--muted); margin: 4px 0 10px; line-height: 1.7; }
+  #tooltip { position: fixed; display: none; background: rgba(30,36,48,.94); color: #fff;
+             font-size: 11px; padding: 6px 9px; border-radius: 6px; pointer-events: none;
+             z-index: 10; line-height: 1.6; white-space: nowrap; }
+  .footnote { font-size: 11px; color: var(--muted); line-height: 1.9; margin-top: 26px;
+              border-top: 1px solid var(--line); padding-top: 12px; }
+  .newpage { page-break-before: always; }
+  @page { size: A4; margin: 10mm; }
+  @media print { body { font-size: 11px; } .page { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="report-head">
+    <h1>量化投研平台 2.0 · 跨期价差均值回归策略报告</h1>
+    <div class="sub" id="gen-date"></div>
+  </header>
+
+  <div class="caliber">
+    <b>口径声明：</b>
+    年化 = 盈亏 ÷ 占用保证金（线性年化）｜ 固定 1 手 ｜ 对照账户 200 万 ｜
+    滑点 = 固定 1 跳 + 手续费（成交额 0.23‱，无成交额字段用 bar 均价×成交量代理）+ 成交量约束（≤当根成交量 10%）｜
+    信号 bar t 收盘算出、t+1 开盘成交（防偷看未来）｜ 换月日剔除、前一日禁开仓（平仓不受限）｜
+    价差 = 远月 − 近月（绝对价差）｜ 样本外 = 时间后 30% ｜ 基准三线 = 策略 / 同品种参数均值 / 国债（固定年化 2%，近似）
+  </div>
+
+  <h2>一、品种头条摘要（每品种取全样本 t 值最优参数）</h2>
+  <div class="cards" id="summary-cards"></div>
+
+  <div id="variety-sections"></div>
+
+  <h2 class="newpage">二、品种参数矩阵（不平均，全部 16 组并列）</h2>
+  <div class="note">每行 = 一组独立试验。年化均为「盈亏÷占用保证金」口径；最大回撤为资金权益口径。</div>
+  <div id="matrix-table"></div>
+
+  <h2>三、试验台账（含未过门槛试验，全部记录）</h2>
+  <div class="note">通过标准：全样本 t ≥ 1.5 且 样本外不亏损。未通过试验保留完整记录以供复盘。</div>
+  <div id="ledger-table"></div>
+
+  <div class="footnote">
+    <b>可信度（0–100）公式：</b>35×min(t/2.5, 1) + 25×min(回合数/100, 1) + 25×min(样本外年化/8%, 1)（下限 0）+ 15×[样本外 t ≥ 1]。
+    <br>
+    <b>卡玛（中文备注）：</b>卡玛比率 = 年化收益率（保证金口径）÷ |最大回撤（资金权益口径）|。因对照账户 200 万远大于 1 手保证金占用，资金口径回撤极小，卡玛数值偏高，宜与同品种其他参数横向比较。
+    <br>
+    <b>盈亏比：</b>平均每笔盈利 ÷ 平均每笔亏损（非夏普）。
+    <br>
+    <b>数据说明：</b>股指 1 分钟线（含月份目录）；数据无成交额字段，以（高+低+收+开）/4 × 成交量代理；日线数据来自天勤。样本外长度为交易日数。
+    <br>
+    <b>防偷看未来声明：</b>信号仅用 t 收盘及以前数据（σ 截断上限只用上一时点 σ）；成交固定在 t+1 开盘。
+  </div>
+</div>
+<div id="tooltip"></div>
+
+<script>
+const DATA = __REPORT_DATA__;
+
+const $ = (sel) => document.querySelector(sel);
+const fmtW = (x) => (x / 10000).toFixed(1) + " 万";
+const fmtPct = (x, d = 2) => (x * 100).toFixed(d) + "%";
+const fmtNum = (x, d = 2) => (x === null || x === undefined) ? "—" : (typeof x === "number" ? x.toFixed(d) : x);
+function confColor(c) { return c >= 70 ? "#1e7e3e" : c >= 45 ? "#b8860b" : "#b02a37"; }
+
+/* ---------- 图表工具（必须先于渲染 IIFE 声明） ---------- */
+const tooltip = $("#tooltip");
+const PAD = { l: 62, r: 12, t: 10, b: 22 };
+function showTip(x, y, lines) {
+  tooltip.innerHTML = lines.join("<br>");
+  tooltip.style.display = "block";
+  const w = tooltip.offsetWidth, h = tooltip.offsetHeight;
+  tooltip.style.left = Math.min(x + 14, window.innerWidth - w - 8) + "px";
+  tooltip.style.top = Math.min(y + 12, window.innerHeight - h - 8) + "px";
+}
+function hideTip() { tooltip.style.display = "none"; }
+function prepCanvas(cv) {
+  const dpr = 2, w = cv.clientWidth || 820, h = +cv.getAttribute("height");
+  cv.width = w * dpr; cv.height = h * dpr;
+  cv.style.height = h + "px";
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+$("#gen-date").textContent = "生成时间：" + DATA.generated +
+  "｜对照账户 " + fmtW(DATA.capital) + "｜固定 " + DATA.lots + " 手｜样本外 = 时间后 " + (DATA.out_split_ratio * 100) + "%";
+
+/* ---------- 头条摘要卡 ---------- */
+(function () {
+  const box = $("#summary-cards");
+  for (const [v, d] of Object.entries(DATA.varieties)) {
+    const h = d.headline;
+    const el = document.createElement("div");
+    el.className = "card";
+    el.innerHTML =
+      '<div class="vname">' + v + ' <span class="conf-badge" style="background:' + confColor(h.confidence) + '">可信度 ' + h.confidence + '</span></div>' +
+      '<div class="params">entry_z=' + h.entry_z + " / exit_z=" + h.exit_z + "｜回合 " + h.n_trades + "</div>" +
+      '<div class="kv"><span>年化（保证金口径）</span><b>' + fmtPct(h.ann_on_margin) + "</b></div>" +
+      '<div class="kv"><span>总盈亏</span><b>' + fmtW(h.pnl_total) + "</b></div>" +
+      '<div class="kv"><span>t 值（全样本 / 样本外）</span><b>' + h.t_stat.toFixed(2) + " / " + h.out_t.toFixed(2) + "</b></div>" +
+      '<div class="kv"><span>最大回撤</span><b>' + fmtPct(h.max_drawdown) + "</b></div>" +
+      '<div class="kv"><span>胜率 / 盈亏比</span><b>' + fmtPct(h.win_rate, 1) + " / " + fmtNum(h.profit_ratio) + "</b></div>" +
+      '<div class="kv"><span>样本外长度</span><b>' + h.out_days + " 个交易日</b></div>";
+    box.appendChild(el);
+  }
+})();
+
+/* ---------- 每品种区块 ---------- */
+const METRIC_LABELS = [
+  ["年化（盈亏÷保证金）", (h) => fmtPct(h.ann_on_margin)],
+  ["总盈亏", (h) => fmtW(h.pnl_total)],
+  ["平均占用保证金", (h) => fmtW(h.margin_avg)],
+  ["最大回撤（资金口径）", (h) => fmtPct(h.max_drawdown)],
+  ["卡玛（年化÷回撤）", (h) => fmtNum(h.calmar_on_margin)],
+  ["最长水下天数", (h) => h.max_underwater_days + " 天"],
+  ["胜率", (h) => fmtPct(h.win_rate, 1)],
+  ["盈亏比（平均盈÷平均亏）", (h) => fmtNum(h.profit_ratio)],
+  ["夏普比率", (h) => fmtNum(h.sharpe)],
+  ["t 值（全样本）", (h) => fmtNum(h.t_stat)],
+  ["样本外长度", (h) => h.out_days + " 个交易日（" + h.out_start + " 起）"],
+  ["样本外 t 值", (h) => fmtNum(h.out_t)],
+  ["样本外年化（保证金口径）", (h) => fmtPct(h.out_ann_on_margin)],
+  ["样本内 / 样本外盈亏", (h) => fmtW(h.in_pnl) + " / " + fmtW(h.out_pnl)],
+  ["回测区间", (h) => h.start_date + " ~ " + h.end_date + "（" + h.years_span + " 年）"],
+  ["可信度", (h) => h.confidence + " / 100"],
+];
+
+(function () {
+  const host = $("#variety-sections");
+  for (const [v, d] of Object.entries(DATA.varieties)) {
+    const sec = document.createElement("section");
+    sec.className = "newpage";
+    const h = d.headline;
+    let table = "<table><tbody>";
+    for (const [label, fn] of METRIC_LABELS) {
+      table += '<tr><td style="text-align:left;width:40%">' + label + "</td><td>" + fn(h) + "</td></tr>";
+    }
+    table += "</tbody></table>";
+    sec.innerHTML =
+      "<h2>" + v + " · 策略详情（entry=" + h.entry_z + "，exit=" + h.exit_z + "）</h2>" + table +
+      '<div class="chart-block"><div class="legend">' +
+      '<span><i style="background:var(--red)"></i>策略权益</span>' +
+      '<span><i style="background:var(--purple)"></i>同品种参数均值</span>' +
+      '<span><i style="background:var(--gray)"></i>国债 ' + (DATA.bond_rate * 100) + "%（近似）</span></div>" +
+      '<canvas id="eq-' + v + '" height="260"></canvas></div>' +
+      '<div class="chart-block"><div class="legend">' +
+      '<span><i style="background:var(--up)"></i>阳线</span>' +
+      '<span><i style="background:var(--down)"></i>阴线</span>' +
+      '<span><i style="background:var(--up);clip-path:polygon(50% 0,100% 100%,0 100%)"></i>多头开仓 ▲</span>' +
+      '<span><i style="background:var(--down);clip-path:polygon(50% 0,100% 100%,0 100%)"></i>空头开仓 ▼</span>' +
+      '<span><i style="background:#8a8f98;border-radius:50%;height:8px;width:8px"></i>平仓 ●</span>' +
+      '<span style="margin-left:auto">滚轮缩放 · 拖拽平移 · 双击复位</span></div>' +
+      '<canvas id="k-' + v + '" height="330"></canvas>' +
+      '<div class="note">价差 K 线：O=远开−近开，C=远收−近收，H=远高−近低，L=远低−近高；换月段落跳变处为合约对切换，图中如实展示。</div></div>';
+    host.appendChild(sec);
+    drawLineChart($("#eq-" + v), d.equity);
+    drawCandleChart($("#k-" + v), d.candles);
+  }
+})();
+
+/* ---------- 矩阵表 ---------- */
+(function () {
+  const cols = [
+    ["品种", (r) => r.variety], ["entry_z", (r) => r.entry_z], ["exit_z", (r) => r.exit_z],
+    ["回合数", (r) => r.n_trades], ["胜率", (r) => fmtPct(r.win_rate, 1)],
+    ["盈亏比", (r) => fmtNum(r.profit_ratio)], ["总盈亏", (r) => fmtW(r.pnl_total)],
+    ["平均保证金", (r) => fmtW(r.margin_avg)], ["年化(保证金)", (r) => fmtPct(r.ann_on_margin)],
+    ["最大回撤", (r) => fmtPct(r.max_drawdown)], ["卡玛", (r) => fmtNum(r.calmar_on_margin)],
+    ["最长水下(天)", (r) => r.max_underwater_days], ["夏普", (r) => fmtNum(r.sharpe)],
+    ["t 值", (r) => fmtNum(r.t_stat)], ["样本外t", (r) => fmtNum(r.out_t)],
+    ["样本外年化", (r) => fmtPct(r.out_ann_on_margin)], ["可信度", (r) => r.confidence],
+  ];
+  $("#matrix-table").innerHTML = tableHtml(DATA.matrix, cols);
+})();
+
+/* ---------- 试验台账 ---------- */
+(function () {
+  const cols = [
+    ["品种", (r) => r.variety], ["entry_z", (r) => r.entry_z], ["exit_z", (r) => r.exit_z],
+    ["回合数", (r) => r.n_trades], ["t 值", (r) => fmtNum(r.t_stat)],
+    ["样本外t", (r) => fmtNum(r.out_t)], ["总盈亏", (r) => fmtW(r.pnl_total)],
+    ["样本内盈亏", (r) => fmtW(r.in_pnl)], ["样本外盈亏", (r) => fmtW(r.out_pnl)],
+    ["年化(保证金)", (r) => fmtPct(r.ann_on_margin)], ["可信度", (r) => r.confidence],
+    ["结论", (r) => '<span class="' + (r.verdict === "通过" ? "verdict-pass" : "verdict-fail") + '">' + r.verdict + "</span>"],
+  ];
+  $("#ledger-table").innerHTML = tableHtml(DATA.ledger, cols);
+})();
+
+function tableHtml(rows, cols) {
+  let html = '<table><thead><tr>' + cols.map((c) => "<th>" + c[0] + "</th>").join("") + "</tr></thead><tbody>";
+  for (const r of rows) {
+    html += "<tr>" + cols.map((c) => "<td>" + c[1](r) + "</td>").join("") + "</tr>";
+  }
+  return html + "</tbody></table>";
+}
+
+/* ---------- 图表 ---------- */
+function drawLineChart(cv, eq) {
+  const { ctx, w, h } = prepCanvas(cv);
+  const dates = eq.dates, N = dates.length;
+  const series = [
+    { data: eq.strategy, color: getComputedStyle(document.documentElement).getPropertyValue("--red") || "#c0392b", name: "策略权益" },
+    { data: eq.variety_mean, color: "#8e44ad", name: "同品种参数均值" },
+    { data: eq.bond, color: "#7f8c8d", name: "国债" },
+  ];
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const v of s.data) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const pw = w - PAD.l - PAD.r, ph = h - PAD.t - PAD.b;
+  const X = (i) => PAD.l + (i / (N - 1)) * pw;
+  const Y = (v) => PAD.t + (1 - (v - lo) / (hi - lo)) * ph;
+
+  ctx.font = "11px sans-serif"; ctx.fillStyle = "#6b7280";
+  ctx.strokeStyle = "#e2e5ea"; ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const v = lo + ((hi - lo) * g) / 4, y = Y(v);
+    ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(w - PAD.r, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(fmtW(v), PAD.l - 6, y + 4);
+  }
+  const tickN = 6;
+  for (let g = 0; g < tickN; g++) {
+    const i = Math.floor((g / (tickN - 1)) * (N - 1));
+    ctx.textAlign = "center"; ctx.fillText(dates[i], X(i), h - 6);
+  }
+  for (const s of series) {
+    ctx.strokeStyle = s.color; ctx.lineWidth = 1.6; ctx.beginPath();
+    for (let i = 0; i < N; i++) { const x = X(i), y = Y(s.data[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.stroke();
+  }
+  // 资金基线
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = "#b8bec8";
+  ctx.beginPath(); ctx.moveTo(PAD.l, Y(DATA.capital)); ctx.lineTo(w - PAD.r, Y(DATA.capital)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  cv.addEventListener("mousemove", (ev) => {
+    const rect = cv.getBoundingClientRect();
+    const mx = ev.clientX - rect.left;
+    const i = Math.max(0, Math.min(N - 1, Math.round(((mx - PAD.l) / pw) * (N - 1))));
+    drawLineChart(cv, eq);
+    const ctx2 = cv.getContext("2d");
+    ctx2.strokeStyle = "#999"; ctx2.setLineDash([3, 3]);
+    ctx2.beginPath(); ctx2.moveTo(X(i), PAD.t); ctx2.lineTo(X(i), h - PAD.b); ctx2.stroke();
+    ctx2.setLineDash([]);
+    showTip(ev.clientX, ev.clientY, [
+      "<b>" + dates[i] + "</b>",
+      "策略：" + fmtW(eq.strategy[i]),
+      "同品种均值：" + fmtW(eq.variety_mean[i]),
+      "国债：" + fmtW(eq.bond[i]),
+    ]);
+  });
+  cv.addEventListener("mouseleave", () => { hideTip(); drawLineChart(cv, eq); });
+}
+
+function drawCandleChart(cv, cd) {
+  const N = cd.dates.length;
+  let view = { a: 0, b: N - 1 }; // 浮点索引窗口
+  const state = { dragging: false, lastX: 0, moved: false };
+
+  function render() {
+    const { ctx, w, h } = prepCanvas(cv);
+    const a = Math.max(0, Math.floor(view.a)), b = Math.min(N - 1, Math.ceil(view.b));
+    let lo = Infinity, hi = -Infinity;
+    for (let i = a; i <= b; i++) { if (cd.low[i] < lo) lo = cd.low[i]; if (cd.high[i] > hi) hi = cd.high[i]; }
+    const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+    const pw = w - PAD.l - PAD.r, ph = h - PAD.t - PAD.b;
+    const span = Math.max(view.b - view.a, 1);
+    const X = (i) => PAD.l + ((i - view.a) / span) * pw;
+    const Y = (v) => PAD.t + (1 - (v - lo) / (hi - lo)) * ph;
+
+    ctx.strokeStyle = "#e2e5ea"; ctx.font = "11px sans-serif"; ctx.fillStyle = "#6b7280";
+    for (let g = 0; g <= 4; g++) {
+      const v = lo + ((hi - lo) * g) / 4, y = Y(v);
+      ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(w - PAD.r, y); ctx.stroke();
+      ctx.textAlign = "right"; ctx.fillText(v.toFixed(1), PAD.l - 6, y + 4);
+    }
+    const tickN = 6;
+    ctx.textAlign = "center";
+    for (let g = 0; g < tickN; g++) {
+      const i = Math.floor(a + ((b - a) * g) / (tickN - 1));
+      ctx.fillText(cd.dates[i], X(i), h - 6);
+    }
+    const cw = Math.max((pw / span) * 0.7, 1);
+    for (let i = a; i <= b; i++) {
+      const x = X(i), o = cd.open[i], c = cd.close[i];
+      const up = c >= o, col = up ? "#d84c3d" : "#1e9e5a";
+      ctx.strokeStyle = col; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(x, Y(cd.high[i])); ctx.lineTo(x, Y(cd.low[i])); ctx.stroke();
+      const yO = Y(o), yC = Y(c);
+      const top = Math.min(yO, yC), bh = Math.max(Math.abs(yC - yO), 1);
+      if (cw > 2.2) ctx.fillRect(x - cw / 2, top, cw, bh);
+      else ctx.fillRect(x - 0.5, top, 1.2, bh);
+    }
+    // 打点
+    const markers = cd.markers;
+    let mi = 0;
+    // markers 与 candles 均按时间排序，顺序扫描定位窗口内的打点
+    while (mi < markers.length && markers[mi].t < cd.dates[a]) mi++;
+    for (; mi < markers.length; mi++) {
+      const mk = markers[mi];
+      if (mk.t > cd.dates[b]) break;
+      // 找最近 bar
+      let bi = a;
+      { // 二分
+        const target = mk.t;
+        let lo2 = a, hi2 = b;
+        while (lo2 <= hi2) { const mid = (lo2 + hi2) >> 1; if (cd.dates[mid] < target) lo2 = mid + 1; else { bi = mid; hi2 = mid - 1; } }
+      }
+      const x = X(bi), y = Y(mk.price);
+      ctx.fillStyle = mk.type === "open_long" ? "#c0392b" : mk.type === "open_short" ? "#1e9e5a" : "#8a8f98";
+      if (mk.type === "open_long") { tri(ctx, x, y - 14, 9, true); }
+      else if (mk.type === "open_short") { tri(ctx, x, y + 14, 9, false); }
+      else { ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); }
+    }
+    // 窗口信息
+    ctx.fillStyle = "#6b7280"; ctx.textAlign = "left";
+    ctx.fillText(cd.dates[a] + " ~ " + cd.dates[b] + "（" + N + " 根）", PAD.l + 4, PAD.t + 12);
+  }
+  function tri(ctx, x, y, r, up) {
+    ctx.beginPath();
+    if (up) { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r); ctx.lineTo(x - r, y + r); }
+    else { ctx.moveTo(x, y + r); ctx.lineTo(x + r, y - r); ctx.lineTo(x - r, y - r); }
+    ctx.closePath(); ctx.fill();
+  }
+  cv.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const rect = cv.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, ((ev.clientX - rect.left) - PAD.l) / (rect.width - PAD.l - PAD.r)));
+    const span = view.b - view.a;
+    const anchor = view.a + frac * span;
+    const k = ev.deltaY > 0 ? 1.25 : 0.8;
+    const ns = Math.min(N - 1, Math.max(20, span * k));
+    view.a = Math.max(0, anchor - frac * ns);
+    view.b = Math.min(N - 1, view.a + ns);
+    if (view.b === N - 1) view.a = Math.max(0, view.b - ns);
+    render();
+  }, { passive: false });
+  cv.addEventListener("mousedown", (ev) => { state.dragging = true; state.lastX = ev.clientX; state.moved = false; });
+  window.addEventListener("mouseup", () => { state.dragging = false; });
+  cv.addEventListener("mousemove", (ev) => {
+    if (state.dragging) {
+      const rect = cv.getBoundingClientRect();
+      const dx = (ev.clientX - state.lastX) / (rect.width - PAD.l - PAD.r) * (view.b - view.a);
+      state.lastX = ev.clientX;
+      const span = view.b - view.a;
+      view.a = Math.max(0, Math.min(N - 1 - span, view.a - dx));
+      view.b = view.a + span;
+      render();
+      return;
+    }
+    const rect = cv.getBoundingClientRect();
+    const a = Math.max(0, Math.floor(view.a)), b = Math.min(N - 1, Math.ceil(view.b));
+    const frac = ((ev.clientX - rect.left) - PAD.l) / (rect.width - PAD.l - PAD.r);
+    const i = Math.round(view.a + frac * (view.b - view.a));
+    if (i < a || i > b) { hideTip(); return; }
+    showTip(ev.clientX, ev.clientY, [
+      "<b>" + cd.dates[i] + "</b>",
+      "开 " + cd.open[i] + "　高 " + cd.high[i],
+      "低 " + cd.low[i] + "　收 " + cd.close[i],
+    ]);
+  });
+  cv.addEventListener("mouseleave", hideTip);
+  cv.addEventListener("dblclick", () => { view = { a: 0, b: N - 1 }; render(); });
+  render();
+}
+</script>
+</body>
+</html>

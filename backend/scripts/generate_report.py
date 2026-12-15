@@ -1,0 +1,318 @@
+from __future__ import annotations
+
+import itertools
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from swquant.backtest import BacktestConfig, BacktestResult
+from swquant.calendar_spread import SpreadParams
+from swquant.config import load_settings, Settings
+from swquant.instruments import IC, IF, IH, IM, InstrumentSpec
+from swquant.pair import PairChain, build_pair_chain, trading_mask
+from swquant.signal import SignalConfig, entry_exit_mask, zscore_residual
+
+VARIETY_SPEC: dict[str, InstrumentSpec] = {"IF": IF, "IH": IH, "IC": IC, "IM": IM}
+ENTRY_GRID = (1.5, 2.0)
+EXIT_GRID = (0.4, 0.5)
+SIGNAL_CFG = SignalConfig(mean_window=120, sigma_window=120, residual_cap_sigma=3.0)
+
+# 报告口径（定稿）
+OUT_SPLIT_RATIO = 0.30          # 时间后30%为样本外
+BOND_RATE = 0.02                # 国债基准线：固定年化2.0%（近似，报告附注声明）
+CONF_T_CAP = 2.5                # 可信度：t值满格上限
+CONF_ROUNDS_CAP = 100           # 可信度：回合数满格上限
+CONF_OUT_ANN_CAP = 0.08         # 可信度：样本外年化满格上限
+PASS_T_MIN = 1.5                # 试验台账通过门槛：全样本 t
+
+
+def annualize(pnl: float, years: float) -> float:
+    """定稿口径：年化 = 盈亏 ÷ 占用保证金 ÷ 年数（线性年化）。"""
+    return pnl / years if years > 0 else 0.0
+
+
+def segment_t_stat(equity: pd.Series) -> float:
+    ret = equity.pct_change().dropna()
+    if len(ret) < 3 or ret.std(ddof=1) <= 0:
+        return 0.0
+    return float(ret.mean() / ret.std(ddof=1) * math.sqrt(len(ret)))
+
+
+def run_variety(
+    settings: Settings, variety: str, spec: InstrumentSpec, config: BacktestConfig
+) -> tuple[PairChain, list[tuple[float, float, BacktestResult]]]:
+    """每品种只建一次配对链，4 组参数共用信号与 mask。"""
+    chain = build_pair_chain(settings, variety)
+    bars = chain.bars
+    spread = bars["far_close"] - bars["near_close"]
+    signals = zscore_residual(spread, SIGNAL_CFG)
+    days = pd.DatetimeIndex(sorted(bars["trading_date"].unique()))
+    mask = trading_mask(chain, days)
+    runs: list[tuple[float, float, BacktestResult]] = []
+    for entry_z, exit_z in itertools.product(ENTRY_GRID, EXIT_GRID):
+        directed = entry_exit_mask(signals, entry_z=entry_z, exit_z=exit_z, trading_mask=mask)
+        result = run_config_backtest(bars, directed["direction"], spec, config)
+        runs.append((entry_z, exit_z, result))
+        print(f"  {variety} entry={entry_z} exit={exit_z} 回合数={len(result.trades)}")
+    return chain, runs
+
+
+def run_config_backtest(
+    bars: pd.DataFrame, direction: pd.Series, spec: InstrumentSpec, config: BacktestConfig
+) -> BacktestResult:
+    from swquant.backtest import run_backtest
+
+    return run_backtest(bars, direction, spec, config)
+
+
+def analyze_run(
+    result: BacktestResult, spec: InstrumentSpec, config: BacktestConfig
+) -> dict[str, object]:
+    """单组参数的全部定稿指标 + 样本内外切分 + 可信度 + 台账判定。"""
+    from swquant.metrics import compute_metrics
+
+    m = compute_metrics(result, config)
+    equity = result.daily_equity
+    pnl = float(sum(t.pnl for t in result.trades))
+    years = max((equity.index[-1] - equity.index[0]).days / 365.25, 1e-9)
+
+    margin = sum(
+        (abs(t.near_entry) + abs(t.far_entry)) * spec.multiplier * t.lots * spec.margin_rate
+        for t in result.trades
+    )
+    margin_avg = margin / max(len(result.trades), 1)
+    ann_margin = annualize(pnl, years) / margin_avg if margin_avg > 0 else 0.0
+
+    n = len(equity)
+    split_idx = math.floor(n * (1 - OUT_SPLIT_RATIO))
+    split_idx = min(max(split_idx, 1), n - 1)
+    in_eq, out_eq = equity.iloc[: split_idx + 1], equity.iloc[split_idx:]
+    in_pnl = float(in_eq.iloc[-1] - config.capital)
+    out_pnl = float(out_eq.iloc[-1] - in_eq.iloc[-1])
+    in_years = max((in_eq.index[-1] - in_eq.index[0]).days / 365.25, 1e-9)
+    out_years = max((out_eq.index[-1] - out_eq.index[0]).days / 365.25, 1e-9)
+    in_t = segment_t_stat(in_eq)
+    out_t = segment_t_stat(out_eq)
+    in_ann = annualize(in_pnl, in_years) / margin_avg if margin_avg > 0 else 0.0
+    out_ann = annualize(out_pnl, out_years) / margin_avg if margin_avg > 0 else 0.0
+
+    confidence = round(
+        35 * min(m.t_stat / CONF_T_CAP, 1.0)
+        + 25 * min(m.n_trades / CONF_ROUNDS_CAP, 1.0)
+        + 25 * min(max(out_ann / CONF_OUT_ANN_CAP, 0.0), 1.0)
+        + (15 if out_t >= 1.0 else 0.0)
+    )
+
+    calmar = ann_margin / abs(m.max_drawdown) if m.max_drawdown < 0 else None
+
+    reasons: list[str] = []
+    passed = True
+    if m.t_stat < PASS_T_MIN:
+        passed = False
+        reasons.append(f"全样本t={m.t_stat:.2f}<{PASS_T_MIN}")
+    if out_pnl <= 0:
+        passed = False
+        reasons.append("样本外亏损")
+    verdict = "通过" if passed else "未过（" + "；".join(reasons) + "）"
+
+    return {
+        "entry_z": None, "exit_z": None,  # 由调用方填
+        "n_trades": m.n_trades,
+        "pnl_total": round(pnl, 0),
+        "margin_avg": round(margin_avg, 0),
+        "ann_on_margin": round(ann_margin, 6),
+        "max_drawdown": round(m.max_drawdown, 6),
+        "calmar_on_margin": round(calmar, 2) if calmar is not None else None,
+        "max_underwater_days": m.max_underwater_days,
+        "win_rate": m.win_rate,
+        "profit_ratio": m.profit_ratio,
+        "sharpe": m.sharpe,
+        "t_stat": m.t_stat,
+        "years_span": round(years, 2),
+        "start_date": equity.index[0].strftime("%Y-%m-%d"),
+        "end_date": equity.index[-1].strftime("%Y-%m-%d"),
+        "out_days": int(len(out_eq) - 1),
+        "out_start": out_eq.index[1].strftime("%Y-%m-%d") if len(out_eq) > 1 else equity.index[-1].strftime("%Y-%m-%d"),
+        "in_pnl": round(in_pnl, 0),
+        "out_pnl": round(out_pnl, 0),
+        "in_t": round(in_t, 4),
+        "out_t": round(out_t, 4),
+        "in_ann_on_margin": round(in_ann, 6),
+        "out_ann_on_margin": round(out_ann, 6),
+        "confidence": confidence,
+        "verdict": verdict,
+    }
+
+
+def build_chart_data(
+    run: BacktestResult, config: BacktestConfig, variety_equities: list[pd.Series]
+) -> dict[str, object]:
+    """权益三线 + 价差K线打点数据。"""
+    equity = run.daily_equity
+    dates = [d.strftime("%Y-%m-%d") for d in equity.index]
+    strategy = [round(float(v), 2) for v in equity.values]
+
+    aligned = [e.reindex(equity.index) for e in variety_equities]
+    mean_eq = pd.concat(aligned, axis=1).mean(axis=1)
+    variety_mean = [round(float(v), 2) for v in mean_eq.values]
+
+    span_days = max((equity.index[-1] - equity.index[0]).days, 1)
+    bond = [
+        round(float(config.capital * (1.0 + BOND_RATE) ** ((d - equity.index[0]).days / 365.25)), 2)
+        for d in equity.index
+    ]
+
+    return {
+        "dates": dates,
+        "strategy": strategy,
+        "variety_mean": variety_mean,
+        "bond": bond,
+    }
+
+
+def candles_from_bars(
+    bars: pd.DataFrame, trades: tuple, config: BacktestConfig
+) -> dict[str, object]:
+    dates = [t.strftime("%Y-%m-%d %H:%M") for t in pd.to_datetime(bars["datetime_end"]).dt.tz_localize(None)]
+    o = (bars["far_open"] - bars["near_open"]).round(1).tolist()
+    h = (bars["far_high"] - bars["near_low"]).round(1).tolist()
+    l = (bars["far_low"] - bars["near_high"]).round(1).tolist()
+    c = (bars["far_close"] - bars["near_close"]).round(1).tolist()
+
+    markers: list[dict[str, object]] = []
+    for t in trades:
+        entry_px = round(t.far_entry - t.near_entry, 1)
+        exit_px = round(t.far_exit - t.near_exit, 1)
+        markers.append({
+            "t": pd.Timestamp(t.entry_time).tz_localize(None).strftime("%Y-%m-%d %H:%M"),
+            "type": "open_long" if t.direction == 1 else "open_short",
+            "price": entry_px,
+            "pnl": round(t.pnl, 0),
+        })
+        markers.append({
+            "t": pd.Timestamp(t.exit_time).tz_localize(None).strftime("%Y-%m-%d %H:%M"),
+            "type": "exit",
+            "price": exit_px,
+            "pnl": round(t.pnl, 0),
+        })
+    markers.sort(key=lambda x: x["t"])
+    return {"dates": dates, "open": o, "high": h, "low": l, "close": c, "markers": markers}
+
+
+def main() -> int:
+    settings = load_settings()
+    config = BacktestConfig()
+
+    # --render-only：复用已保存的 report_data.json 重新渲染（模板改动后无需重算）
+    out_json = settings.artifacts / "report_data.json"
+    if "--render-only" in sys.argv:
+        report = json.loads(out_json.read_text(encoding="utf-8"))
+        html_path = _render_html(report, settings)
+        try:
+            render_pdf(html_path, html_path.with_suffix(".pdf"))
+            print(f"PDF 已生成: {html_path.with_suffix('.pdf')}")
+        except Exception as exc:
+            print(f"PDF 生成失败（HTML 保留）: {exc}")
+        return 0
+
+    varieties: dict[str, object] = {}
+    matrix_rows: list[dict[str, object]] = []
+    ledger_rows: list[dict[str, object]] = []
+
+    for variety, spec in VARIETY_SPEC.items():
+        print(f"运行品种 {variety} ...")
+        chain, runs = run_variety(settings, variety, spec, config)
+
+        analyzed: list[dict[str, object]] = []
+        for entry_z, exit_z, result in runs:
+            a = analyze_run(result, spec, config)
+            a["entry_z"] = entry_z
+            a["exit_z"] = exit_z
+            analyzed.append(a)
+            matrix_rows.append({"variety": variety, **a})
+            ledger_rows.append({"variety": variety, **a})
+
+        # 头条 = 全样本 t 最优
+        best = max(analyzed, key=lambda r: r["t_stat"])
+        best_result = next(
+            r for (ez, xz, r) in runs if ez == best["entry_z"] and xz == best["exit_z"]
+        )
+        equities = [r.daily_equity for (_, _, r) in runs]
+        print(f"  {variety} 头条参数 entry={best['entry_z']} exit={best['exit_z']} t={best['t_stat']}")
+
+        varieties[variety] = {
+            "headline": best,
+            "equity": build_chart_data(best_result, config, equities),
+            "candles": candles_from_bars(chain.bars, best_result.trades, config),
+        }
+
+    report = {
+        "generated": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"),
+        "capital": config.capital,
+        "lots": config.lots,
+        "out_split_ratio": OUT_SPLIT_RATIO,
+        "bond_rate": BOND_RATE,
+        "pass_t_min": PASS_T_MIN,
+        "varieties": varieties,
+        "matrix": matrix_rows,
+        "ledger": ledger_rows,
+    }
+
+    html_path = _render_html(report, settings)
+    print(f"HTML 已生成: {html_path}")
+
+    pdf_path = html_path.with_suffix(".pdf")
+    try:
+        render_pdf(html_path, pdf_path)
+        print(f"PDF 已生成: {pdf_path}")
+    except Exception as exc:  # Edge 缺失或渲染失败时保留 HTML
+        print(f"PDF 生成失败（HTML 保留）: {exc}")
+
+    out_json.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"报告数据: {out_json}")
+    return 0
+
+
+def _render_html(report: dict, settings: Settings) -> Path:
+    project_root = Path(__file__).resolve().parents[2]
+    reports_dir = project_root / "reports"
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    template = (Path(__file__).resolve().parent / "report_template.html").read_text(encoding="utf-8")
+    html = template.replace("__REPORT_DATA__", json.dumps(report, ensure_ascii=False))
+    html_path = reports_dir / "量化投研策略报告.html"
+    html_path.write_text(html, encoding="utf-8")
+    return html_path
+
+
+def render_pdf(html_path: Path, pdf_path: Path) -> None:
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    ]
+    exe = next((c for c in candidates if Path(c).exists()), None)
+    if exe is None:
+        raise FileNotFoundError("未找到 Microsoft Edge，无法生成 PDF")
+    subprocess.run(
+        [
+            exe,
+            "--headless=new",
+            "--disable-gpu",
+            "--no-pdf-header-footer",
+            f"--print-to-pdf={pdf_path}",
+            html_path.as_uri(),
+        ],
+        check=True,
+        timeout=300,
+        capture_output=True,
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
