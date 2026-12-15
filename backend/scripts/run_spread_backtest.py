@@ -12,15 +12,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from swquant.backtest import BacktestConfig, BacktestResult
 from swquant.calendar_spread import SpreadParams, run_calendar_spread
 from swquant.config import load_settings
-from swquant.instruments import IC, IF, IH, IM, InstrumentSpec
+from swquant.instruments import COMMODITY_SPECS, IC, IF, IH, IM, InstrumentSpec
 from swquant.metrics import Metrics, compute_metrics
 
-VARIETY_SPEC: dict[str, InstrumentSpec] = {"IF": IF, "IH": IH, "IC": IC, "IM": IM}
+VARIETY_SPEC: dict[str, InstrumentSpec] = {
+    "IF": IF, "IH": IH, "IC": IC, "IM": IM, **COMMODITY_SPECS,
+}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("variety", choices=["IF", "IH", "IC", "IM"])
+    parser.add_argument("variety", choices=list(VARIETY_SPEC))
     parser.add_argument("--entry-z", type=float, default=1.5)
     parser.add_argument("--exit-z", type=float, default=0.4)
     parser.add_argument("--lots", type=int, default=1)

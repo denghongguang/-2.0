@@ -1,0 +1,250 @@
+{
+  "variety": "IF",
+  "params": {
+    "entry_z": 1.5,
+    "exit_z": 0.4,
+    "lots": 1,
+    "slippage_ticks": 1.0,
+    "capital": 1000000,
+    "margin_rate": 0.12
+  },
+  "full_sample": {
+    "metrics": {
+      "total_return": 0.13406,
+      "annual_return": 0.011636,
+      "max_drawdown": -0.019768,
+      "calmar": 0.5886,
+      "max_underwater_days": 507,
+      "win_rate": 0.7625,
+      "profit_ratio": 1.033,
+      "sharpe": 0.5037,
+      "t_stat": 1.904,
+      "n_trades": 80,
+      "n_days": 3473
+    },
+    "pnl_total": 138382.72,
+    "margin_avg": 281932.92,
+    "ann_on_margin": 0.045135
+  },
+  "walk_forward": {
+    "n_folds": 8,
+    "folds": [
+      {
+        "train": "2016-01-05~2018-01-05",
+        "test": "2018-01-05~2019-01-05",
+        "chosen_entry_z": 1.5,
+        "chosen_exit_z": 0.3,
+        "train_score": 13.0884,
+        "test_pnl": 13238.33,
+        "test_trades": 3,
+        "test_sharpe": 0.5251,
+        "test_max_dd": -0.01405
+      },
+      {
+        "train": "2017-01-05~2019-01-05",
+        "test": "2019-01-05~2020-01-05",
+        "chosen_entry_z": 1.0,
+        "chosen_exit_z": 0.3,
+        "train_score": 4.9126,
+        "test_pnl": 12386.57,
+        "test_trades": 4,
+        "test_sharpe": 1.0347,
+        "test_max_dd": -0.00968
+      },
+      {
+        "train": "2018-01-05~2020-01-05",
+        "test": "2020-01-05~2021-01-05",
+        "chosen_entry_z": 1.0,
+        "chosen_exit_z": 0.5,
+        "train_score": 1.3339,
+        "test_pnl": 8751.55,
+        "test_trades": 2,
+        "test_sharpe": 0.2803,
+        "test_max_dd": -0.007601
+      },
+      {
+        "train": "2019-01-05~2021-01-05",
+        "test": "2021-01-05~2022-01-05",
+        "chosen_entry_z": 1.0,
+        "chosen_exit_z": 0.5,
+        "train_score": 1.704,
+        "test_pnl": 2121.09,
+        "test_trades": 5,
+        "test_sharpe": 0.091,
+        "test_max_dd": -0.01585
+      },
+      {
+        "train": "2020-01-05~2022-01-05",
+        "test": "2022-01-05~2023-01-05",
+        "chosen_entry_z": 1.5,
+        "chosen_exit_z": 0.4,
+        "train_score": 1.2653,
+        "test_pnl": -2452.51,
+        "test_trades": 2,
+        "test_sharpe": -0.1613,
+        "test_max_dd": -0.01469
+      },
+      {
+        "train": "2021-01-05~2023-01-05",
+        "test": "2023-01-05~2024-01-05",
+        "chosen_entry_z": 1.0,
+        "chosen_exit_z": 0.3,
+        "train_score": 0.8245,
+        "test_pnl": 214.51,
+        "test_trades": 3,
+        "test_sharpe": 0.0101,
+        "test_max_dd": -0.00971
+      },
+      {
+        "train": "2022-01-05~2024-01-05",
+        "test": "2024-01-05~2025-01-05",
+        "chosen_entry_z": 1.0,
+        "chosen_exit_z": 0.3,
+        "train_score": 0.9034,
+        "test_pnl": 22230.53,
+        "test_trades": 5,
+        "test_sharpe": 0.7575,
+        "test_max_dd": -0.012689
+      },
+      {
+        "train": "2023-01-05~2025-01-05",
+        "test": "2025-01-05~2026-01-05",
+        "chosen_entry_z": 2.0,
+        "chosen_exit_z": 0.4,
+        "train_score": 4.7104,
+        "test_pnl": -541.72,
+        "test_trades": 1,
+        "test_sharpe": -0.2947,
+        "test_max_dd": -0.001562
+      }
+    ],
+    "oos_pnl": 55948.35,
+    "oos_sharpe": 0.3898,
+    "oos_t_stat": 1.0828,
+    "oos_max_drawdown": -0.021448,
+    "oos_ann_on_margin": 0.023536,
+    "oos_profitable": true
+  },
+  "neighborhood": {
+    "grid": [
+      {
+        "entry_z": 1.2,
+        "exit_z": 0.32,
+        "sharpe": 0.2871,
+        "calmar": 0.1436,
+        "max_drawdown": -0.104194,
+        "n_trades": 99
+      },
+      {
+        "entry_z": 1.2,
+        "exit_z": 0.4,
+        "sharpe": 0.1421,
+        "calmar": 0.0499,
+        "max_drawdown": -0.11445,
+        "n_trades": 111
+      },
+      {
+        "entry_z": 1.2,
+        "exit_z": 0.48,
+        "sharpe": 0.1563,
+        "calmar": 0.0542,
+        "max_drawdown": -0.115961,
+        "n_trades": 125
+      },
+      {
+        "entry_z": 1.5,
+        "exit_z": 0.32,
+        "sharpe": 0.4628,
+        "calmar": 1.0847,
+        "max_drawdown": -0.018103,
+        "n_trades": 75
+      },
+      {
+        "entry_z": 1.5,
+        "exit_z": 0.4,
+        "sharpe": 0.5037,
+        "calmar": 0.5886,
+        "max_drawdown": -0.019768,
+        "n_trades": 80
+      },
+      {
+        "entry_z": 1.5,
+        "exit_z": 0.48,
+        "sharpe": 0.4535,
+        "calmar": 0.5213,
+        "max_drawdown": -0.019952,
+        "n_trades": 89
+      },
+      {
+        "entry_z": 1.8,
+        "exit_z": 0.32,
+        "sharpe": 0.439,
+        "calmar": 1.0048,
+        "max_drawdown": -0.018344,
+        "n_trades": 59
+      },
+      {
+        "entry_z": 1.8,
+        "exit_z": 0.4,
+        "sharpe": 0.4796,
+        "calmar": 0.5521,
+        "max_drawdown": -0.018725,
+        "n_trades": 60
+      },
+      {
+        "entry_z": 1.8,
+        "exit_z": 0.48,
+        "sharpe": 0.4762,
+        "calmar": 0.5525,
+        "max_drawdown": -0.018172,
+        "n_trades": 63
+      }
+    ],
+    "worst": {
+      "score": 0.0499,
+      "entry_z": 1.2,
+      "exit_z": 0.4,
+      "sharpe": 0.1421,
+      "calmar": 0.0499
+    }
+  },
+  "cost_stress": {
+    "levels": [
+      {
+        "slippage_ticks": 1.0,
+        "pnl_total": 138382.72,
+        "sharpe": 0.5037,
+        "t_stat": 1.904,
+        "max_drawdown": -0.019768,
+        "still_profitable": true
+      },
+      {
+        "slippage_ticks": 2.0,
+        "pnl_total": 119182.72,
+        "sharpe": 0.4328,
+        "t_stat": 1.6359,
+        "max_drawdown": -0.020147,
+        "still_profitable": true
+      },
+      {
+        "slippage_ticks": 3.0,
+        "pnl_total": 99982.72,
+        "sharpe": 0.3617,
+        "t_stat": 1.3673,
+        "max_drawdown": -0.020531,
+        "still_profitable": true
+      }
+    ],
+    "survives_3x_slippage": true
+  },
+  "monte_carlo": {
+    "n_trades": 80,
+    "rounds": 500,
+    "base_path_max_dd": -10973.72,
+    "mc_max_dd_p50": -14384.23,
+    "mc_max_dd_p95": -10973.72,
+    "mc_max_dd_worst": -34906.53,
+    "margin_avg": 281932.92,
+    "p95_dd_on_margin": -0.0389
+  }
+}

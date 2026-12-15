@@ -11,16 +11,16 @@
     "capital": 2000000.0
   },
   "metrics": {
-    "total_return": 0.082173,
-    "annual_return": 0.007288,
-    "max_drawdown": -0.009971,
-    "calmar": 0.731,
-    "max_underwater_days": 383,
-    "win_rate": 0.8228,
-    "profit_ratio": 0.999,
-    "sharpe": 0.6116,
-    "t_stat": 2.312,
-    "n_trades": 79,
+    "total_return": 0.06703,
+    "annual_return": 0.005984,
+    "max_drawdown": -0.010181,
+    "calmar": 0.5878,
+    "max_underwater_days": 507,
+    "win_rate": 0.7625,
+    "profit_ratio": 1.033,
+    "sharpe": 0.4971,
+    "t_stat": 1.8791,
+    "n_trades": 80,
     "n_days": 3473
   },
   "outputs": {

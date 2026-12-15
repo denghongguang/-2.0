@@ -80,6 +80,19 @@ def run_backtest(
     entry_time: pd.Timestamp | None = None
     near_entry = far_entry = 0.0
     fees = 0.0
+    sig_prev = 0  # 上一根 bar 收盘信号（逐 bar 补足建仓的依据）
+
+    def _fill(dir_far: int, add: int, near_px: float, far_px: float, time_i: pd.Timestamp) -> None:
+        """建仓/补仓一手批次：加权入场价、手续费立即计入已实现。"""
+        nonlocal held_lots, near_entry, far_entry, fees, realized_cum, entry_time
+        fee = (abs(near_px) + abs(far_px)) * spec.multiplier * add * spec.fee_rate
+        fees += fee
+        realized_cum -= fee
+        near_entry = (near_entry * held_lots + near_px * add) / (held_lots + add)
+        far_entry = (far_entry * held_lots + far_px * add) / (held_lots + add)
+        held_lots += add
+        if entry_time is None:
+            entry_time = time_i
 
     realized: list[float] = []
     equity_dates: list[pd.Timestamp] = []
@@ -87,15 +100,18 @@ def run_backtest(
     realized_cum = 0.0
 
     for i in range(len(bars)):
-        # 1) 执行上一根 bar 产生的挂起动作（以本根 open 成交）
+        cap_i = min(_lot_cap(vol_near[i], config), _lot_cap(vol_far[i], config))
+        # 1) 执行上一根 bar 产生的挂起动作（以本根 open 成交；无论是否成交都消费挂单，
+        #    空仓时由步骤 2 按最新收盘信号重新武装——不执行过期的旧决策）
         if pending_target is not None:
             target = pending_target
             pending_target = None
             if target == 0 and state != 0:
-                # 平仓：两腿反向
+                # 平仓：两腿反向。平远月多单=卖出（滑点向下），平近月空单=买入（滑点向上），
+                # 与开仓一样全部取不利方向，否则往返滑点互相抵消、成本约束失效。
                 dir_far = 1 if state == 1 else -1
-                near_px = _slipped_price(near_open[i], -dir_far, config, spec)
-                far_px = _slipped_price(far_open[i], dir_far, config, spec)
+                near_px = _slipped_price(near_open[i], dir_far, config, spec)
+                far_px = _slipped_price(far_open[i], -dir_far, config, spec)
                 pnl = dir_far * (far_px - far_entry) * spec.multiplier * held_lots \
                     + dir_far * (near_entry - near_px) * spec.multiplier * held_lots
                 fee = (abs(near_px) + abs(far_px)) * spec.multiplier * held_lots * spec.fee_rate
@@ -108,26 +124,30 @@ def run_backtest(
                 ))
                 state = 0
                 held_lots = 0
+                entry_time = None
             elif target != 0 and state == 0:
-                cap = min(_lot_cap(vol_near[i], config), _lot_cap(vol_far[i], config), config.lots)
-                if cap > 0:
+                add = min(cap_i, config.lots)
+                if add > 0:
                     dir_far = target
                     near_px = _slipped_price(near_open[i], -dir_far, config, spec)
                     far_px = _slipped_price(far_open[i], dir_far, config, spec)
-                    fee = (abs(near_px) + abs(far_px)) * spec.multiplier * cap * spec.fee_rate
-                    fees += fee
+                    _fill(dir_far, add, near_px, far_px, times[i])
                     state = target
-                    held_lots = cap
-                    entry_time = times[i]
-                    near_entry = near_px
-                    far_entry = far_px
-                    # 开仓手续费立即计入已实现
-                    realized_cum -= fee
+        elif state != 0 and held_lots < config.lots and sig_prev == state:
+            # 建仓未完成且上一根收盘信号仍同向：本根 open 继续补足（防偷看：决策基于上一根收盘）。
+            # 单根 bar 受成交量约束，目标手数逐 bar 补齐；期间信号归零则下一步正常平仓。
+            add = min(cap_i, config.lots - held_lots)
+            if add > 0:
+                dir_far = state
+                near_px = _slipped_price(near_open[i], -dir_far, config, spec)
+                far_px = _slipped_price(far_open[i], dir_far, config, spec)
+                _fill(dir_far, add, near_px, far_px, times[i])
 
         # 2) 由本根 bar 收盘信号产生下一根的挂起动作
         sig = int(dir_arr[i])
         if sig != state and pending_target is None:
             pending_target = sig
+        sig_prev = sig
 
         # 3) 日内权益：按当日最后一根 bar 收盘 mark-to-market
         last_of_day = i + 1 == len(bars) or times[i].date() != times[i + 1].date()

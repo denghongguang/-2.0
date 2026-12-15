@@ -11,10 +11,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from swquant.backtest import BacktestConfig
 from swquant.calendar_spread import SpreadParams, run_calendar_spread
 from swquant.config import load_settings
-from swquant.instruments import IC, IF, IH, IM, InstrumentSpec
+from swquant.instruments import COMMODITY_SPECS, IC, IF, IH, IM, InstrumentSpec
 from swquant.metrics import compute_metrics
 
-VARIETY_SPEC: dict[str, InstrumentSpec] = {"IF": IF, "IH": IH, "IC": IC, "IM": IM}
+VARIETY_SPEC: dict[str, InstrumentSpec] = {
+    "IF": IF, "IH": IH, "IC": IC, "IM": IM, **COMMODITY_SPECS,
+}
 
 ENTRY_GRID = (1.5, 2.0)
 EXIT_GRID = (0.4, 0.5)

@@ -34,6 +34,21 @@ PASS_T_MIN = 1.5                # 试验台账通过门槛：全样本 t
 ACCOUNT_CAPITAL = 1_000_000     # 资金口径：100 万账户（每品种独立测算，互不共用）
 OCCUPANCY_TIERS = ((0.5, "保守"), (0.7, "中性"), (0.9, "激进"))  # 资金占用档位
 
+# 模板占位符（股指报告内容；玉米报告在 generate_corn_report.py 中另行填充）
+REPORT_TITLE = "量化投研平台 2.0 · 跨期价差策略报告"
+REPORT_H1 = "量化投研平台 2.0 · 跨期价差均值回归策略报告"
+REPORT_TABS = '<a class="tab on">研究报告</a>\n  <a class="tab" href="papers.html">论文</a>'
+REPORT_CALIBER = (
+    "<b>口径声明：</b>\n"
+    "    年化（保证金口径）= 盈亏 ÷ 占用保证金 ÷ 年数（线性年化）｜ 回撤 = 权益回撤 ÷ 占用保证金 ｜\n"
+    "    资金口径 = <b>100 万账户（每品种独立测算，互不共用资金）</b>：资金年化 = 年化盈亏金额 ÷ 100 万，资金回撤 = 回撤金额 ÷ 100 万 ｜\n"
+    "    固定 1 手 ｜ 滑点 = 固定 1 跳 + 手续费（成交额 0.23‱，无成交额字段用 bar 均价×成交量代理）+ 成交量约束（≤当根成交量 10%）｜\n"
+    "    信号 bar t 收盘算出、t+1 开盘成交（防偷看未来）｜ 换月日剔除、前一日禁开仓（平仓不受限）｜\n"
+    "    价差 = 远月 − 近月（绝对价差）｜ 样本外 = 时间后 30% ｜ 基准三线 = 策略 / 同品种参数均值 / 国债（固定年化 2%，近似）"
+)
+REPORT_DATA_NOTE = "股指 1 分钟线（含月份目录）；数据无成交额字段，以（高+低+收+开）/4 × 成交量代理；日线数据来自天勤。样本外长度为交易日数。"
+REPORT_TIER_NOTE = "资金档位由资金约束倒推：目标组数 = ⌊100 万 × 占用比例 ÷ 单组平均保证金⌋。档位收益/回撤 = 组数 × 单组指标（线性近似，忽略流动性边际约束）。年化低于国债 2% 的品种，资金效率不及国债。"
+
 
 def annualize(pnl: float, years: float) -> float:
     """定稿口径：年化 = 盈亏 ÷ 占用保证金 ÷ 年数（线性年化）。"""
@@ -369,6 +384,12 @@ def _render_html(report: dict, settings: Settings) -> Path:
         except json.JSONDecodeError:
             print(f"批注文件解析失败，已忽略: {notes_path}")
     html = template.replace("__REPORT_DATA__", json.dumps(report, ensure_ascii=False))
+    html = html.replace("__REPORT_TITLE__", REPORT_TITLE)
+    html = html.replace("__REPORT_H1__", REPORT_H1)
+    html = html.replace("__REPORT_TABS__", REPORT_TABS)
+    html = html.replace("__REPORT_CALIBER_HTML__", REPORT_CALIBER)
+    html = html.replace("__REPORT_DATA_NOTE__", REPORT_DATA_NOTE)
+    html = html.replace("__REPORT_TIER_NOTE__", REPORT_TIER_NOTE)
     html_path = reports_dir / "量化投研策略报告.html"
     html_path.write_text(html, encoding="utf-8")
     return html_path

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>量化投研平台 · 跨期价差策略报告</title>
+<title>__REPORT_TITLE__</title>
 <style>
   :root {
     --ink: #1f2430; --muted: #6b7280; --line: #e2e5ea;
@@ -171,11 +171,10 @@
 <body>
 <div id="rd-progress"></div>
 <div class="top-bar">
-  <a class="tab on">研究报告</a>
-  <a class="tab" href="papers.html">论文</a>
+  __REPORT_TABS__
   <div class="rd-bar">
     <button class="rd-btn" data-act="toc">☰ 目录</button>
-    <span class="ttl">量化投研平台 2.0 · 跨期价差策略报告</span>
+    <span class="ttl">__REPORT_TITLE__</span>
     <button class="rd-btn" data-act="minus" title="缩小字号">A−</button>
     <button class="rd-btn" data-act="plus" title="放大字号">A+</button>
     <button class="rd-btn" data-act="theme">日间</button>
@@ -189,17 +188,12 @@
 <nav class="rd-toc" id="rd-toc"></nav>
 <div class="page">
   <header class="report-head">
-    <h1>量化投研平台 2.0 · 跨期价差均值回归策略报告</h1>
+    <h1>__REPORT_H1__</h1>
     <div class="sub" id="gen-date"></div>
   </header>
 
   <div class="caliber">
-    <b>口径声明：</b>
-    年化（保证金口径）= 盈亏 ÷ 占用保证金 ÷ 年数（线性年化）｜ 回撤 = 权益回撤 ÷ 占用保证金 ｜
-    资金口径 = <b>100 万账户（每品种独立测算，互不共用资金）</b>：资金年化 = 年化盈亏金额 ÷ 100 万，资金回撤 = 回撤金额 ÷ 100 万 ｜
-    固定 1 手 ｜ 滑点 = 固定 1 跳 + 手续费（成交额 0.23‱，无成交额字段用 bar 均价×成交量代理）+ 成交量约束（≤当根成交量 10%）｜
-    信号 bar t 收盘算出、t+1 开盘成交（防偷看未来）｜ 换月日剔除、前一日禁开仓（平仓不受限）｜
-    价差 = 远月 − 近月（绝对价差）｜ 样本外 = 时间后 30% ｜ 基准三线 = 策略 / 同品种参数均值 / 国债（固定年化 2%，近似）
+    __REPORT_CALIBER_HTML__
   </div>
 
   <!-- ============ 精简版（首页一屏读完） ============ -->
@@ -224,7 +218,7 @@
 
   <h3>100 万账户资金档位（每品种独立测算，手数线性近似）</h3>
   <div id="tier-table"></div>
-  <div class="note">资金档位由当前资金约束倒推：可开组数 = ⌊100 万 × 占用比例 ÷ 单组平均保证金⌋。档位收益/回撤 = 组数 × 单组指标（线性近似，忽略流动性边际约束）。年化低于国债 2% 的品种，资金效率不及国债。</div>
+  <div class="note">__REPORT_TIER_NOTE__</div>
 
   <!-- ============ 详细版 ============ -->
   <h2 class="newpage">一、跨品种对比（100 万资金口径，各取全样本 t 值最优参数）</h2>
@@ -239,13 +233,16 @@
   <h2>二、品种详情（指标全表 + 补充图表）</h2>
   <div id="variety-sections"></div>
 
-  <h2 class="newpage">三、品种参数矩阵（不平均，全部 16 组并列）</h2>
+  <h2 class="newpage">三、品种参数矩阵（不平均，全部参数组并列）</h2>
   <div class="note">每行 = 一组独立试验。年化给出资金口径（÷100 万）与保证金口径（÷占用保证金）两列；回撤为 100 万资金口径。</div>
   <div id="matrix-table"></div>
 
   <h2>四、试验台账（含未过门槛试验，全部记录）</h2>
   <div class="note">通过标准：全样本 t ≥ 1.5 且 样本外不亏损。未通过试验保留完整记录以供复盘。</div>
   <div id="ledger-table"></div>
+
+  <h2 id="sec-validation" class="newpage" style="display:none">五、复测验证（Walk-forward / 参数邻域 / 成本压力 / 蒙特卡洛）</h2>
+  <div id="validation-section"></div>
 
   <div class="footnote">
     <b>口径自证：</b>年化 = 盈亏 ÷ 占用保证金（线性年化）；回撤 = 权益回撤 ÷ 占用保证金；卡玛 = 保证金年化 ÷ 保证金回撤。
@@ -256,7 +253,7 @@
     <br>
     <b>盈亏比：</b>平均每笔盈利 ÷ 平均每笔亏损（非夏普）。
     <br>
-    <b>数据说明：</b>股指 1 分钟线（含月份目录）；数据无成交额字段，以（高+低+收+开）/4 × 成交量代理；日线数据来自天勤。样本外长度为交易日数。
+    <b>数据说明：</b>__REPORT_DATA_NOTE__
     <br>
     <b>防偷看未来声明：</b>信号仅用 t 收盘及以前数据（σ 截断上限只用上一时点 σ）；成交固定在 t+1 开盘。资金档位为静态资金约束计算，不使用未来收益信息。
   </div>
@@ -317,8 +314,8 @@ $("#bond-pct1").textContent = (DATA.bond_rate * 100) + "%";
   const d = DATA.varieties[best.variety], h = d.headline;
   const cons = h.tiers[0];
   $("#conclusion").innerHTML =
-    "四个品种各自按 <b>100 万账户</b>独立测算（互不共用资金）。资金年化最高的是 <b>" + best.variety +
-    "</b>：开 1 组一年约赚 <b>" + fmtW(h.annual_pnl) + " 元</b>，折合 100 万资金年化 <b>" + fmtPct(h.ann_on_capital) +
+    "各品种按 <b>100 万账户</b>独立测算（互不共用资金）。资金年化最高的是 <b>" + best.variety +
+    "</b>：年化盈亏约 <b>" + fmtW(h.annual_pnl) + " 元</b>，折合 100 万资金年化 <b>" + fmtPct(h.ann_on_capital) +
     "</b>，资金最大回撤 <b>" + fmtPct(h.dd_on_capital) + "</b>，t 值 <b>" + h.t_stat.toFixed(2) + "</b>（样本外 " +
     h.out_t.toFixed(2) + "），可信度 " + h.confidence + "/100。建议按保守档起步：占用 " + (cons.occupancy * 100) +
     "% 资金，开 " + cons.groups + " 组。<b>失效条件：</b>样本外 t 跌破 1.0，或账户回撤超过 10%，即停止该品种。";
@@ -340,12 +337,13 @@ $("#bond-pct1").textContent = (DATA.bond_rate * 100) + "%";
 
 /* ---------- 100 万资金档位表 ---------- */
 (function () {
-  let html = '<table><thead><tr><th>品种</th><th>档位</th><th>资金占用</th><th>可开组数</th><th>占用保证金</th>' +
+  let html = '<table><thead><tr><th>品种</th><th>档位</th><th>资金占用</th><th>目标组数</th><th>实际组数</th><th>占用保证金</th>' +
     '<th>年化盈亏</th><th>100 万年化</th><th>100 万最大回撤</th><th>备注</th></tr></thead><tbody>';
   for (const [v, d] of Object.entries(DATA.varieties)) {
     for (const t of d.headline.tiers) {
       html += "<tr><td>" + v + "</td><td>" + t.label + "</td><td>" + (t.occupancy * 100) + "%</td><td>" +
-        t.groups + " 组</td><td>" + fmtW(t.margin_used) + " 元</td><td>" + fmtW(t.annual_pnl) + " 元</td><td><b>" +
+        t.groups + " 组</td><td>" + (t.actual_groups !== undefined ? t.actual_groups + " 组" : t.groups + " 组") + "</td><td>" +
+        fmtW(t.margin_used) + " 元</td><td>" + fmtW(t.annual_pnl) + " 元</td><td><b>" +
         fmtPct(t.ann_on_capital) + "</b></td><td>" + fmtPct(t.dd_on_capital) + "</td><td>" +
         (t.groups === 0 ? '<span class="verdict-fail">保证金不足，无法开仓</span>'
           : t.chase_risk ? '<span class="verdict-fail">占用超 80%，追保风险</span>' : "") + "</td></tr>";
@@ -361,8 +359,8 @@ $("#bond-pct1").textContent = (DATA.bond_rate * 100) + "%";
 
 /* ---------- 二、每品种详情 ---------- */
 const METRIC_LABELS = [
-  ["100 万资金年化（1 组）", (h) => fmtPct(h.ann_on_capital)],
-  ["100 万资金最大回撤（1 组）", (h) => fmtPct(h.dd_on_capital)],
+  ["100 万资金年化", (h) => fmtPct(h.ann_on_capital)],
+  ["100 万资金最大回撤", (h) => fmtPct(h.dd_on_capital)],
   ["1 组年化盈亏金额", (h) => fmtW(h.annual_pnl) + " 元"],
   ["年化（盈亏÷保证金）", (h) => fmtPct(h.ann_on_margin)],
   ["回撤（权益回撤÷保证金）", (h) => fmtPct(h.dd_on_margin)],
@@ -482,6 +480,68 @@ function sensTableHtml(v) {
     ["结论", (r) => '<span class="' + (r.verdict === "通过" ? "verdict-pass" : "verdict-fail") + '">' + r.verdict + "</span>"],
   ];
   $("#ledger-table").innerHTML = tableHtml(DATA.ledger, cols);
+})();
+
+/* ---------- 五、复测验证（仅当报告带 validation 数据时渲染） ---------- */
+(function () {
+  const V = DATA.validation;
+  if (!V) return;
+  $("#sec-validation").style.display = "";
+
+  /* ① Walk-forward 滚动样本外 */
+  const wf = V.walk_forward || {};
+  let winFolds = 0;
+  let html = '<h3>① Walk-forward 滚动样本外</h3>' +
+    '<div class="note">每折：训练窗（2 年）网格选参（卡玛优先），测试窗（1 年）只用选中参数出数；滚动推进，测试窗互不重叠、不偷看未来。</div>' +
+    '<table><thead><tr><th>训练窗</th><th>测试窗</th><th>选中 entry_z</th><th>选中 exit_z</th><th>测试盈亏</th><th>回合数</th><th>测试夏普</th><th>资金回撤</th></tr></thead><tbody>';
+  for (const f of wf.folds || []) {
+    if (f.test_pnl > 0) winFolds++;
+    html += "<tr><td>" + f.train + "</td><td>" + f.test + "</td><td>" + f.chosen_entry_z + "</td><td>" + f.chosen_exit_z +
+      "</td><td>" + fmtW(f.test_pnl) + " 元</td><td>" + f.test_trades + "</td><td>" + fmtNum(f.test_sharpe) +
+      "</td><td>" + fmtPct(f.test_max_dd) + "</td></tr>";
+  }
+  html += "</tbody></table>";
+  html += '<div class="note">合计 <b>' + (wf.n_folds || 0) + "</b> 折、盈利折数 <b>" + winFolds + "</b>；样本外合计盈亏 <b>" +
+    fmtW(wf.oos_pnl || 0) + ' 元</b>，夏普 <b>' + fmtNum(wf.oos_sharpe) + "</b>，t 值 <b>" + fmtNum(wf.oos_t_stat) +
+    "</b>，资金回撤 " + fmtPct(wf.oos_max_drawdown || 0) + "，保证金年化 <b>" + fmtPct(wf.oos_ann_on_margin || 0) + "</b>。样本外弱于全样本属正常现象，关键是是否仍盈利。</div>";
+
+  /* ② 参数邻域稳定性 */
+  const nb = V.neighborhood || {};
+  html += '<h3>② 参数邻域稳定性（基准 ±20%）</h3><table><thead><tr><th>entry_z</th><th>exit_z</th><th>夏普</th><th>卡玛</th><th>资金回撤</th><th>回合数</th></tr></thead><tbody>';
+  for (const g of nb.grid || []) {
+    const isWorst = nb.worst && g.entry_z === nb.worst.entry_z && g.exit_z === nb.worst.exit_z;
+    html += "<tr><td>" + g.entry_z + "</td><td>" + g.exit_z + "</td><td>" + fmtNum(g.sharpe) + "</td><td>" +
+      fmtNum(g.calmar) + "</td><td>" + fmtPct(g.max_drawdown) + "</td><td>" + g.n_trades +
+      (isWorst ? ' <span class="verdict-fail">邻域最差</span>' : "") + "</td></tr>";
+  }
+  html += "</tbody></table>";
+  html += '<div class="note">判读：邻域内全部盈利、指标平滑下降（无悬崖）→ 参数不是孤峰；若最差点夏普/年化骤降过半，视为过拟合嫌疑。</div>';
+
+  /* ③ 成本压力测试 */
+  const cs = V.cost_stress || {};
+  html += '<h3>③ 成本压力测试（滑点逐级放大）</h3><table><thead><tr><th>滑点（跳）</th><th>总盈亏</th><th>夏普</th><th>t 值</th><th>资金回撤</th><th>仍盈利</th></tr></thead><tbody>';
+  for (const l of cs.levels || []) {
+    html += "<tr><td>" + l.slippage_ticks + "</td><td>" + fmtW(l.pnl_total) + " 元</td><td>" + fmtNum(l.sharpe) +
+      "</td><td>" + fmtNum(l.t_stat) + "</td><td>" + fmtPct(l.max_drawdown) + "</td><td>" +
+      (l.still_profitable ? '<span class="verdict-pass">是</span>' : '<span class="verdict-fail">否</span>') + "</td></tr>";
+  }
+  html += "</tbody></table>" +
+    '<div class="note">滑点放大时盈亏应单调递减——若完全不变化，说明成本约束未生效（本次验证曾据此发现并修复平仓滑点方向反转 bug）。</div>';
+
+  /* ④ 蒙特卡洛 */
+  const mc = V.monte_carlo || {};
+  const onMargin = (yuan) => (mc.margin_avg ? fmtPct(Math.abs(yuan || 0) / mc.margin_avg) : "—");
+  html += '<h3>④ 蒙特卡洛（打乱交易顺序 ' + (mc.rounds || 0) + ' 次）</h3>' +
+    '<table><thead><tr><th>回撤路径</th><th>金额</th><th>折合每手保证金</th></tr></thead><tbody>' +
+    "<tr><td>基准路径（实际顺序）</td><td>" + fmtW(mc.base_path_max_dd || 0) + " 元</td><td>" + onMargin(mc.base_path_max_dd) + "</td></tr>" +
+    "<tr><td>随机路径中位数（p50）</td><td>" + fmtW(mc.mc_max_dd_p50 || 0) + " 元</td><td>" + onMargin(mc.mc_max_dd_p50) + "</td></tr>" +
+    "<tr><td>随机路径 95 分位（p95）</td><td>" + fmtW(mc.mc_max_dd_p95 || 0) + " 元</td><td>" + onMargin(mc.mc_max_dd_p95) + "</td></tr>" +
+    "<tr><td>随机路径最差</td><td>" + fmtW(mc.mc_max_dd_worst || 0) + " 元</td><td>" + onMargin(mc.mc_max_dd_worst) + "</td></tr>" +
+    "</tbody></table>" +
+    '<div class="note">每手平均保证金 ' + fmtW(mc.margin_avg || 0) + " 元。p95 回撤 ÷ 每手保证金 = <b>" +
+    fmtPct(Math.abs(mc.p95_dd_on_margin || 0)) + "</b>，可作为每组建仓的风险预算参考。</div>";
+
+  $("#validation-section").innerHTML = html;
 })();
 
 function tableHtml(rows, cols) {

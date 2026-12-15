@@ -1,0 +1,30 @@
+{
+  "variety": "c",
+  "params": {
+    "entry_z": 1.5,
+    "exit_z": 0.4,
+    "lots": 1,
+    "slippage_ticks": 1.0,
+    "max_volume_pct": 0.1,
+    "fee_rate": 6e-05,
+    "margin_rate": 0.1,
+    "capital": 2000000.0
+  },
+  "metrics": {
+    "total_return": 0.014597,
+    "annual_return": 0.001333,
+    "max_drawdown": -0.000854,
+    "calmar": 1.5619,
+    "max_underwater_days": 823,
+    "win_rate": 0.7883,
+    "profit_ratio": 1.6909,
+    "sharpe": 0.4667,
+    "t_stat": 3.389,
+    "n_trades": 274,
+    "n_days": 12815
+  },
+  "outputs": {
+    "trades": "C:\\Users\\COLORFUL\\Desktop\\量化投研平台2.0\\artifacts\\trades_c.csv",
+    "equity": "C:\\Users\\COLORFUL\\Desktop\\量化投研平台2.0\\artifacts\\equity_c.csv"
+  }
+}
