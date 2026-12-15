@@ -8,10 +8,21 @@
     --ink: #1f2430; --muted: #6b7280; --line: #e2e5ea;
     --red: #c0392b; --purple: #8e44ad; --gray: #7f8c8d;
     --up: #d84c3d; --down: #1e9e5a; --accent: #2456a6;
+    --bg: #ffffff; --paper: #ffffff; --soft: #f4f6fa; --chip: #eef1f6;
+    --fs: 15px; --lh: 1.9; --toc-w: 250px; --mark: #ffe9a8;
+  }
+  html[data-theme="sepia"] {
+    --ink: #3a3226; --muted: #8a7d68; --line: #e6ddcc; --bg: #f5efe2; --paper: #fbf7ee;
+    --soft: #f1e9da; --chip: #ece2cf; --mark: #f6d98a;
+  }
+  html[data-theme="dark"] {
+    --ink: #d9dee8; --muted: #8b95a7; --line: #2c3444; --bg: #10141c; --paper: #151b25;
+    --soft: #1a2230; --chip: #1f2836; --mark: #6b5a1e; --accent: #5b8bd8;
   }
   * { box-sizing: border-box; }
   body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: var(--ink);
-         margin: 0; background: #fff; font-size: 13px; }
+         margin: 0; background: var(--bg); font-size: var(--fs); line-height: var(--lh);
+         transition: background .2s ease, color .2s ease; }
   .page { max-width: 900px; margin: 0 auto; padding: 28px 32px; }
   header.report-head { border-bottom: 3px solid var(--accent); padding-bottom: 14px; margin-bottom: 20px; }
   header.report-head h1 { font-size: 22px; margin: 0 0 6px; }
@@ -58,9 +69,124 @@
     table { font-size: 8.5px; }
     th, td { padding: 3px 4px; white-space: normal; }
   }
+
+  /* ===== 阅读器外壳 ===== */
+  .top-bar { display: flex; align-items: center; gap: 0; border-bottom: 1px solid var(--line);
+              background: var(--paper); position: sticky; top: 0; z-index: 31; }
+  .top-bar .tab { padding: 10px 20px; font-size: 13px; color: var(--muted); cursor: pointer;
+                  text-decoration: none; border-bottom: 2px solid transparent; }
+  .top-bar .tab:hover { color: var(--ink); }
+  .top-bar .tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .rd-bar { flex: 1; display: flex; align-items: center; gap: 6px;
+            padding: 8px 14px; background: var(--paper); }
+  .rd-bar .ttl { font-size: 13px; font-weight: 600; margin-right: auto; white-space: nowrap;
+                 overflow: hidden; text-overflow: ellipsis; }
+  .rd-btn { border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+            border-radius: 7px; padding: 5px 9px; font-size: 12px; cursor: pointer;
+            line-height: 1.2; font-family: inherit; }
+  .rd-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .rd-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #rd-progress { position: fixed; top: 0; left: 0; height: 2px; background: var(--accent);
+                 width: 0; z-index: 40; transition: width .1s linear; }
+  .rd-wrap { display: flex; align-items: flex-start; }
+  .rd-toc { position: sticky; top: 42px; width: var(--toc-w); flex: 0 0 var(--toc-w);
+            max-height: calc(100vh - 56px); overflow: auto; padding: 14px 10px 40px 16px;
+            border-right: 1px solid var(--line); font-size: 12.5px; line-height: 1.6;
+            background: var(--paper); }
+  .rd-toc a { display: block; color: var(--muted); text-decoration: none; padding: 5px 8px;
+              border-radius: 6px; border-left: 2px solid transparent; }
+  .rd-toc a:hover { background: var(--soft); color: var(--ink); }
+  .rd-toc a.lv3 { padding-left: 20px; font-size: 12px; }
+  .rd-toc a.cur { color: var(--accent); border-left-color: var(--accent);
+                  background: var(--soft); font-weight: 600; }
+
+  /* ===== 批注 ===== */
+  mark.anno { background: var(--mark); color: inherit; border-radius: 3px; cursor: pointer;
+              box-shadow: inset 0 -1px 0 rgba(0,0,0,.08); }
+  mark.anno.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #rd-fab { position: absolute; display: none; z-index: 50; background: var(--accent);
+            color: #fff; border: none; border-radius: 8px; padding: 7px 13px; font-size: 12px;
+            cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-family: inherit; }
+  .rd-notes { position: fixed; top: 0; right: 0; width: 340px; max-width: 88vw; height: 100vh;
+              background: var(--paper); border-left: 1px solid var(--line); z-index: 45;
+              transform: translateX(100%); transition: transform .22s ease;
+              display: flex; flex-direction: column; }
+  .rd-notes.open { transform: translateX(0); box-shadow: -8px 0 30px rgba(0,0,0,.12); }
+  .rd-notes h4 { margin: 0; padding: 14px 16px; font-size: 13px; border-bottom: 1px solid var(--line);
+                 display: flex; align-items: center; gap: 8px; }
+  .rd-notes h4 em { margin-left: auto; font-style: normal; font-weight: 400;
+                    color: var(--muted); font-size: 11.5px; }
+  .rd-nlist { overflow: auto; padding: 10px 12px 40px; }
+  .rd-nitem { border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px;
+              margin-bottom: 9px; background: var(--soft); cursor: pointer; }
+  .rd-nitem q { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px;
+                border-left: 2px solid var(--mark); padding-left: 7px; quotes: none; }
+  .rd-nitem p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.7; }
+  .rd-nitem .meta { font-size: 11px; color: var(--muted); display: flex; gap: 10px; }
+  .rd-nitem .del { margin-left: auto; color: #b02a37; cursor: pointer; }
+  .rd-empty { color: var(--muted); font-size: 12px; padding: 18px 6px; line-height: 1.8; }
+  #rd-editor { position: fixed; z-index: 60; display: none; width: 300px; background: var(--paper);
+               border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+               box-shadow: 0 10px 34px rgba(0,0,0,.2); }
+  #rd-editor .quote { font-size: 11.5px; color: var(--muted); margin-bottom: 7px;
+                      border-left: 2px solid var(--mark); padding-left: 7px;
+                      max-height: 44px; overflow: hidden; line-height: 1.6; }
+  #rd-editor textarea { width: 100%; height: 84px; resize: vertical; font-size: 12.5px;
+                        line-height: 1.7; border: 1px solid var(--line); border-radius: 7px;
+                        padding: 7px 34px 7px 9px; background: var(--bg); color: var(--ink);
+                        font-family: inherit; }
+  #rd-editor .mic { position: absolute; right: 14px; bottom: 50px; border: none;
+                    background: transparent; cursor: pointer; font-size: 18px; padding: 2px;
+                    opacity: .6; }
+  #rd-editor .mic:hover { opacity: 1; }
+  #rd-editor .mic.on { animation: micpulse 1.2s infinite; opacity: 1; }
+  @keyframes micpulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+  #rd-editor .mic[disabled] { display: none; }
+  #rd-editor .row { display: flex; gap: 8px; margin-top: 8px; justify-content: flex-end; }
+
+  /* ===== 移动端 ===== */
+  @media (max-width: 860px) {
+    :root { --fs: 16px; }
+    .rd-bar { padding: 7px 10px; gap: 4px; }
+    .rd-bar .ttl { display: none; }
+    .rd-toc { position: fixed; top: 0; left: 0; width: 78vw; flex: none; height: 100vh;
+              max-height: none; background: var(--paper); z-index: 46; padding-top: 58px;
+              transform: translateX(-100%); transition: transform .22s ease; }
+    .rd-toc.open { transform: translateX(0); box-shadow: 8px 0 30px rgba(0,0,0,.16); }
+    .page { padding: 16px 14px 70px; }
+    .detail-row { display: block; }
+    .core-cards { flex-direction: column; gap: 8px; }
+    table { display: block; overflow-x: auto; }
+    .chart-block { overflow-x: auto; }
+    .chart-block canvas { min-width: 520px; }
+  }
+
+  @media print {
+    .rd-bar, .rd-toc, .rd-notes, #rd-fab, #rd-editor, #rd-progress { display: none !important; }
+    body { line-height: 1.6; }
+    mark.anno { background: none; border-bottom: 1px dotted #999; }
+  }
 </style>
 </head>
 <body>
+<div id="rd-progress"></div>
+<div class="top-bar">
+  <a class="tab on">研究报告</a>
+  <a class="tab" href="papers.html">论文</a>
+  <div class="rd-bar">
+    <button class="rd-btn" data-act="toc">☰ 目录</button>
+    <span class="ttl">量化投研平台 2.0 · 跨期价差策略报告</span>
+    <button class="rd-btn" data-act="minus" title="缩小字号">A−</button>
+    <button class="rd-btn" data-act="plus" title="放大字号">A+</button>
+    <button class="rd-btn" data-act="theme">日间</button>
+    <button class="rd-btn" data-act="notes">批注 <b id="rd-count">0</b></button>
+    <button class="rd-btn" data-act="send">发给 Trae</button>
+    <button class="rd-btn" data-act="export">导出</button>
+    <button class="rd-btn" data-act="print">打印</button>
+  </div>
+</div>
+<div class="rd-wrap">
+<nav class="rd-toc" id="rd-toc"></nav>
 <div class="page">
   <header class="report-head">
     <h1>量化投研平台 2.0 · 跨期价差均值回归策略报告</h1>
@@ -133,6 +259,21 @@
     <b>数据说明：</b>股指 1 分钟线（含月份目录）；数据无成交额字段，以（高+低+收+开）/4 × 成交量代理；日线数据来自天勤。样本外长度为交易日数。
     <br>
     <b>防偷看未来声明：</b>信号仅用 t 收盘及以前数据（σ 截断上限只用上一时点 σ）；成交固定在 t+1 开盘。资金档位为静态资金约束计算，不使用未来收益信息。
+  </div>
+</div>
+</div>
+<aside class="rd-notes" id="rd-notes">
+  <h4>批注 <em id="rd-ncount">0 条</em></h4>
+  <div class="rd-nlist" id="rd-nlist"></div>
+</aside>
+<button id="rd-fab">＋ 批注</button>
+<div id="rd-editor">
+  <div class="quote" id="rd-quote"></div>
+  <textarea id="rd-text" placeholder="写下你的判断、疑问或待验证的假设…"></textarea>
+  <button class="mic" id="rd-mic" title="语音输入（需联网）">🎤</button>
+  <div class="row">
+    <button class="rd-btn" data-act="cancel">取消</button>
+    <button class="rd-btn on" data-act="save">保存批注</button>
   </div>
 </div>
 <div id="tooltip"></div>
@@ -657,6 +798,302 @@ function drawCandleChart(cv, cd) {
   cv.addEventListener("dblclick", () => { view = { a: 0, b: N - 1 }; render(); });
   render();
 }
+
+/* ================= 阅读器：目录 / 字号 / 主题 / 进度 ================= */
+(function () {
+  const KEY = "swreader.prefs.v1";
+  const root = document.documentElement;
+  const def = { theme: "light", fs: window.innerWidth < 860 ? 16 : 15 };
+  let prefs;
+  try { prefs = Object.assign(def, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { prefs = def; }
+  const THEMES = ["light", "sepia", "dark"];
+  const TNAME = { light: "日间", sepia: "米黄", dark: "夜间" };
+  const toc = $("#rd-toc");
+  const bar = $(".rd-bar");
+
+  function applyPrefs() {
+    root.dataset.theme = prefs.theme;
+    root.style.setProperty("--fs", prefs.fs + "px");
+    bar.querySelector('[data-act="theme"]').textContent = TNAME[prefs.theme];
+    localStorage.setItem(KEY, JSON.stringify(prefs));
+  }
+
+  const heads = [...document.querySelectorAll(".page h2, .page h3")];
+  const links = [];
+  heads.forEach((h, i) => {
+    if (!h.id) h.id = "sec-" + i;
+    const a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent.trim();
+    if (h.tagName === "H3") a.classList.add("lv3");
+    a.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      h.scrollIntoView({ behavior: "smooth", block: "start" });
+      toc.classList.remove("open");
+    });
+    toc.appendChild(a);
+    links.push({ h, a });
+  });
+
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      const hit = links.find((l) => l.h === en.target);
+      if (!hit) continue;
+      links.forEach((l) => l.a.classList.remove("cur"));
+      hit.a.classList.add("cur");
+    }
+  }, { rootMargin: "-45px 0px -70% 0px" });
+  heads.forEach((h) => io.observe(h));
+
+  const prog = $("#rd-progress");
+  function onScroll() {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    prog.style.width = (max > 0 ? Math.min(1, window.scrollY / max) * 100 : 0) + "%";
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+
+  bar.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-act]");
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === "toc") { toc.classList.toggle("open"); btn.classList.toggle("on"); }
+    else if (act === "plus") { prefs.fs = Math.min(22, prefs.fs + 1); applyPrefs(); }
+    else if (act === "minus") { prefs.fs = Math.max(12, prefs.fs - 1); applyPrefs(); }
+    else if (act === "theme") { prefs.theme = THEMES[(THEMES.indexOf(prefs.theme) + 1) % 3]; applyPrefs(); }
+    else if (act === "notes") { $("#rd-notes").classList.toggle("open"); btn.classList.toggle("on"); }
+    else if (act === "send") { window.rdSendToTrae && window.rdSendToTrae(); }
+    else if (act === "print") { window.print(); }
+    else if (act === "export" && window.rdExportNotes) { window.rdExportNotes(); }
+  });
+
+  applyPrefs();
+  onScroll();
+})();
+
+/* ================= 阅读器：批注 ================= */
+(function () {
+  const KEY = "swreader.notes.v1";
+  const panel = $("#rd-notes"), list = $("#rd-nlist"), fab = $("#rd-fab"), ed = $("#rd-editor");
+  const qEl = $("#rd-quote"), tEl = $("#rd-text");
+  let notes = [];
+  try { notes = JSON.parse(localStorage.getItem(KEY) || "[]") || []; } catch (e) { notes = []; }
+  if (!notes.length && Array.isArray(DATA.notes)) notes = DATA.notes.slice();
+  let pending = null;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const heads = () => [...document.querySelectorAll(".page h2, .page h3")];
+  const markOf = (id) => document.querySelector('mark.anno[data-id="' + id + '"]');
+
+  function sectionOf(node) {
+    let el = node.nodeType === 1 ? node : node.parentElement;
+    while (el && el !== document.body) {
+      let s = el.previousElementSibling;
+      while (s) {
+        if (/^H[23]$/.test(s.tagName)) return s.textContent.trim();
+        const inner = s.querySelector && s.querySelector("h2, h3");
+        if (inner) return inner.textContent.trim();
+        s = s.previousElementSibling;
+      }
+      el = el.parentElement;
+    }
+    return "";
+  }
+
+  function sectionNodes(h) {
+    const out = [];
+    let el = h.nextElementSibling;
+    while (el && !/^H[23]$/.test(el.tagName)) { out.push(el); el = el.nextElementSibling; }
+    return out;
+  }
+
+  function wrap(sec, quote, id) {
+    const h = heads().find((x) => x.textContent.trim() === sec);
+    if (!h) return;
+    for (const host of sectionNodes(h)) {
+      const w = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) {
+        const tn = w.currentNode, i = tn.nodeValue.indexOf(quote);
+        if (i < 0) continue;
+        const r = document.createRange();
+        r.setStart(tn, i); r.setEnd(tn, i + quote.length);
+        const m = document.createElement("mark");
+        m.className = "anno"; m.dataset.id = id;
+        try { r.surroundContents(m); } catch (e) { return; }
+        m.addEventListener("click", () => locate(id));
+        return;
+      }
+    }
+  }
+
+  function locate(id) {
+    const m = markOf(id);
+    if (!m) return;
+    m.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.querySelectorAll("mark.anno.active").forEach((x) => x.classList.remove("active"));
+    m.classList.add("active");
+    setTimeout(() => m.classList.remove("active"), 2200);
+  }
+
+  function render() {
+    $("#rd-count").textContent = notes.length;
+    $("#rd-ncount").textContent = notes.length + " 条";
+    list.innerHTML = notes.length
+      ? notes.map((n) => '<div class="rd-nitem" data-id="' + n.id + '"><q>' + esc(n.quote) +
+          "</q><p>" + esc(n.note) + '</p><div class="meta"><span>' + esc(n.ts) +
+          '</span><span class="del" data-del="' + n.id + '">删除</span></div></div>').join("")
+      : '<div class="rd-empty">还没有批注。<br>选中正文任意一段，点「＋ 批注」即可。</div>';
+  }
+
+  function save() { localStorage.setItem(KEY, JSON.stringify(notes)); render(); }
+
+  list.addEventListener("click", (ev) => {
+    const del = ev.target.closest("[data-del]");
+    if (del) {
+      ev.stopPropagation();
+      const id = del.dataset.del, m = markOf(id);
+      if (m) {
+        const p = m.parentNode;
+        while (m.firstChild) p.insertBefore(m.firstChild, m);
+        p.removeChild(m); p.normalize();
+      }
+      notes = notes.filter((n) => n.id !== id);
+      save();
+      return;
+    }
+    const item = ev.target.closest(".rd-nitem");
+    if (item) locate(item.dataset.id);
+  });
+
+  document.addEventListener("mouseup", (ev) => {
+    if (ed.contains(ev.target) || panel.contains(ev.target) || ev.target === fab) return;
+    setTimeout(() => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) { fab.style.display = "none"; return; }
+      const range = sel.getRangeAt(0), node = range.commonAncestorContainer;
+      const el = node.nodeType === 1 ? node : node.parentElement;
+      if (!el || !el.closest(".page") || el.closest("table") || el.closest("mark.anno")) {
+        fab.style.display = "none"; return;
+      }
+      const txt = sel.toString().trim();
+      if (txt.length < 2 || txt.length > 300) { fab.style.display = "none"; return; }
+      const r = range.getBoundingClientRect();
+      fab.style.display = "block";
+      fab.style.top = (window.scrollY + r.top - 38) + "px";
+      fab.style.left = (window.scrollX + r.left) + "px";
+      pending = { text: txt, range: range.cloneRange() };
+    }, 10);
+  });
+
+  fab.addEventListener("click", () => {
+    if (!pending) return;
+    qEl.textContent = "“" + pending.text + "”";
+    tEl.value = "";
+    ed.style.display = "block";
+    const r = pending.range.getBoundingClientRect();
+    ed.style.top = (window.scrollY + r.bottom + 8) + "px";
+    ed.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.innerWidth - 316)) + "px";
+    fab.style.display = "none";
+    tEl.focus();
+  });
+
+  ed.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-act]");
+    if (!b) return;
+    if (b.dataset.act === "cancel") { ed.style.display = "none"; pending = null; return; }
+    const note = tEl.value.trim();
+    if (!note) { tEl.focus(); return; }
+    const id = "n" + Date.now().toString(36);
+    const sec = sectionOf(pending.range.startContainer);
+    const m = document.createElement("mark");
+    m.className = "anno"; m.dataset.id = id;
+    try { pending.range.surroundContents(m); } catch (e) { ed.style.display = "none"; pending = null; return; }
+    m.addEventListener("click", () => locate(id));
+    notes.push({ id: id, sec: sec, quote: pending.text, note: note,
+                 ts: new Date().toISOString().slice(0, 16).replace("T", " ") });
+    save();
+    ed.style.display = "none";
+    pending = null;
+    window.getSelection().removeAllRanges();
+    panel.classList.add("open");
+  });
+
+  /* ===== 语音批注 ===== */
+  const mic = $("#rd-mic");
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recog = null;
+  if (SR) {
+    recog = new SR();
+    recog.lang = "zh-CN"; recog.interimResults = true; recog.continuous = true;
+    let finalBuf = "";
+    recog.onresult = (ev) => {
+      let interim = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const r = ev.results[i];
+        if (r.isFinal) finalBuf += r[0].transcript; else interim += r[0].transcript;
+      }
+      tEl.value = finalBuf + interim;
+    };
+    recog.onerror = () => { mic.classList.remove("on"); };
+    recog.onend = () => { mic.classList.remove("on"); finalBuf = tEl.value; };
+    mic.addEventListener("click", () => {
+      if (mic.classList.contains("on")) { recog.stop(); return; }
+      finalBuf = tEl.value + " ";
+      try { recog.start(); mic.classList.add("on"); } catch(e) {}
+    });
+  } else {
+    mic.disabled = true; mic.title = "当前浏览器不支持语音识别（需 Chrome / Edge）";
+  }
+
+  window.rdExportNotes = function () {
+    const blob = new Blob([JSON.stringify(notes, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "notes.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  window.rdSendToTrae = function () {
+    const best = DATA.compare?.reduce?.((a, b) => (b.ann_on_capital > a.ann_on_capital ? b : a));
+    const d = best ? DATA.varieties[best.variety] : null;
+    const lines = [];
+    if (d) {
+      lines.push("## 来源：" + (best?.variety || "报告") + " · 量化投研策略报告 " + (DATA.generated || ""));
+      lines.push("- 最优品种：" + (best?.variety || "—"));
+      lines.push("- 参数：entry=" + (d?.headline?.entry_z || "—") + ", exit=" + (d?.headline?.exit_z || "—"));
+      lines.push("- 资金年化：" + (d?.headline?.ann_on_capital * 100).toFixed(2) + "% · 最大回撤：" + (d?.headline?.dd_on_capital * 100).toFixed(2) + "%");
+      lines.push("- t 值：" + d?.headline?.t_stat.toFixed(2) + "（样本外 " + d?.headline?.out_t.toFixed(2) + "）");
+      lines.push("");
+    }
+    if (notes.length) {
+      lines.push("### 批注（共 " + notes.length + " 条）\n");
+      notes.forEach((n) => {
+        lines.push("**" + n.sec + "**");
+        lines.push("> " + n.quote);
+        lines.push(n.note);
+        lines.push("_时间：" + n.ts + "_\n");
+      });
+    } else {
+      lines.push("_暂无批注。_");
+    }
+    const md = lines.join("\n");
+    navigator.clipboard.writeText(md).then(() => {
+      alert("已复制 " + notes.length + " 条批注 + 报告核心数据到剪贴板，直接粘贴到 Trae 对话即可。");
+    }).catch(() => {
+      const blob = new Blob([md], { type: "text/markdown" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "notes_for_trae.md";
+      a.click();
+      alert("剪贴板权限不足，已下载为 notes_for_trae.md");
+    });
+  };
+
+  notes.forEach((n) => wrap(n.sec, n.quote, n.id));
+  render();
+})();
 </script>
 </body>
 </html>

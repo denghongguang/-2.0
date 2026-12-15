@@ -362,6 +362,12 @@ def _render_html(report: dict, settings: Settings) -> Path:
     reports_dir = project_root / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
     template = (Path(__file__).resolve().parent / "report_template.html").read_text(encoding="utf-8")
+    notes_path = reports_dir / "notes.json"
+    if notes_path.exists():
+        try:
+            report = {**report, "notes": json.loads(notes_path.read_text(encoding="utf-8"))}
+        except json.JSONDecodeError:
+            print(f"批注文件解析失败，已忽略: {notes_path}")
     html = template.replace("__REPORT_DATA__", json.dumps(report, ensure_ascii=False))
     html_path = reports_dir / "量化投研策略报告.html"
     html_path.write_text(html, encoding="utf-8")

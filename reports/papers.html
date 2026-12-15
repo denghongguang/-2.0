@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>守望月 · 论文阅读器</title>
+<style>
+  :root {
+    --ink: #1f2430; --muted: #6b7280; --line: #e2e5ea;
+    --accent: #2456a6;
+    --bg: #ffffff; --paper: #ffffff; --soft: #f4f6fa; --chip: #eef1f6;
+    --fs: 15px; --lh: 1.8; --mark: #ffe9a8;
+  }
+  html[data-theme="sepia"] {
+    --ink: #3a3226; --muted: #8a7d68; --line: #e6ddcc; --bg: #f5efe2; --paper: #fbf7ee;
+    --soft: #f1e9da; --chip: #ece2cf; --mark: #f6d98a;
+  }
+  html[data-theme="dark"] {
+    --ink: #d9dee8; --muted: #8b95a7; --line: #2c3444; --bg: #10141c; --paper: #151b25;
+    --soft: #1a2230; --chip: #1f2836; --mark: #6b5a1e; --accent: #5b8bd8;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: var(--ink);
+         margin: 0; background: var(--bg); font-size: var(--fs); line-height: var(--lh);
+         transition: background .2s ease, color .2s ease; }
+
+  /* ===== 顶部 tab + 工具栏 ===== */
+  .top-bar { display: flex; align-items: center; gap: 0; border-bottom: 1px solid var(--line);
+              background: var(--paper); }
+  .tab { padding: 10px 20px; font-size: 13px; color: var(--muted); cursor: pointer;
+         text-decoration: none; border-bottom: 2px solid transparent; }
+  .tab:hover { color: var(--ink); }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .rd-bar { flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 14px; }
+  .rd-bar .ttl { font-size: 13px; font-weight: 600; margin-right: auto; }
+  .rd-btn { border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+            border-radius: 7px; padding: 5px 9px; font-size: 12px; cursor: pointer;
+            line-height: 1.2; font-family: inherit; }
+  .rd-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .rd-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ===== 主区：左书架 + 中 PDF + 右批注 ===== */
+  .main { display: flex; height: calc(100vh - 46px); }
+  .sidebar { width: 220px; flex: 0 0 220px; border-right: 1px solid var(--line);
+             overflow: auto; padding: 10px 8px; background: var(--paper); }
+  .sidebar h4 { margin: 14px 4px 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .dropzone { border: 2px dashed var(--line); border-radius: 10px; padding: 26px 14px;
+              text-align: center; color: var(--muted); font-size: 12.5px; cursor: pointer;
+              transition: border-color .15s; }
+  .dropzone.drag { border-color: var(--accent); background: var(--soft); }
+  .dropzone .hint { margin-top: 8px; font-size: 11px; opacity: .7; }
+  .file-item { padding: 8px 10px; border-radius: 7px; font-size: 12px; cursor: pointer;
+               display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .file-item:hover { background: var(--soft); }
+  .file-item.on { background: var(--chip); color: var(--accent); font-weight: 600; }
+  .file-item .fn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-item .del { color: var(--muted); font-size: 14px; }
+  .file-item .del:hover { color: #b02a37; }
+
+  /* PDF 画布区 */
+  .pdf-area { flex: 1; overflow: auto; background: #e8eaf0; padding: 20px 0; }
+  html[data-theme="dark"] .pdf-area { background: #0b0e14; }
+  .pdf-area canvas { display: block; margin: 0 auto 16px; background: #fff;
+                     box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  .pdf-empty { height: 100%; display: flex; align-items: center; justify-content: center;
+               color: var(--muted); font-size: 14px; text-align: center; }
+  .pdf-empty b { display: block; font-size: 18px; margin-bottom: 8px; color: var(--ink); }
+  .pdf-nav { position: sticky; top: 0; background: var(--soft); padding: 6px 14px;
+             display: flex; justify-content: center; gap: 10px; z-index: 10; font-size: 12px;
+             color: var(--muted); }
+  .pdf-nav button { border: 1px solid var(--line); background: var(--paper); border-radius: 6px;
+                    padding: 3px 10px; cursor: pointer; font-family: inherit; color: var(--ink); }
+  .pdf-nav button:hover { border-color: var(--accent); color: var(--accent); }
+  .loader { text-align: center; padding: 60px 20px; color: var(--muted); font-size: 13px; }
+  .err { color: #b02a37; padding: 20px; text-align: center; font-size: 13px; line-height: 1.8; }
+
+  .page-wrap { position: relative; margin-bottom: 16px; }
+  .page-wrap canvas { position: relative; z-index: 1; }
+
+  /* ===== 官方 TextLayer（pdf.js 4.x 结构 + 精简 CSS） ===== */
+  /* 文字透明但可选中；不整层 opacity:0，否则选区高亮不可见 */
+  .textLayer { position: absolute; top: 0; left: 0; z-index: 2; overflow: hidden;
+               line-height: 1; text-size-adjust: none; forced-color-adjust: none;
+               transform-origin: 0 0; text-align: initial; }
+  .textLayer span, .textLayer br { color: transparent; position: absolute; white-space: pre;
+               cursor: text; transform-origin: 0% 0%; }
+  .textLayer .endOfContent { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+               z-index: -1; display: block; user-select: none; }
+  .textLayer .endOfContent.active { top: 0; height: 100%; }
+  .textLayer ::selection { background: rgba(36, 86, 166, .32); }
+  html[data-theme="dark"] .textLayer ::selection { background: rgba(91, 139, 216, .4); }
+
+  /* 批注高亮层 */
+  .anno-layer { position: absolute; top: 0; left: 0; z-index: 3; pointer-events: none; }
+  .anno-layer mark.anno { display: block; position: absolute; background: rgba(255, 214, 90, .45);
+                          cursor: pointer; pointer-events: auto; border-radius: 2px; }
+  .anno-layer mark.anno:hover { background: rgba(255, 214, 90, .65); }
+  .anno-layer mark.anno.active { outline: 2px solid var(--accent); }
+
+  /* 批注侧栏 */
+  .rd-notes { width: 320px; flex: 0 0 320px; border-left: 1px solid var(--line);
+              overflow: auto; background: var(--paper); display: flex; flex-direction: column; }
+  .rd-notes h4 { margin: 0; padding: 14px 16px; font-size: 13px; border-bottom: 1px solid var(--line);
+                 display: flex; align-items: center; gap: 8px; }
+  .rd-notes h4 em { margin-left: auto; font-style: normal; font-weight: 400;
+                    color: var(--muted); font-size: 11.5px; }
+  .rd-nlist { overflow: auto; padding: 10px 12px 40px; flex: 1; }
+  .rd-nitem { border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px;
+              margin-bottom: 9px; background: var(--soft); cursor: pointer; }
+  .rd-nitem q { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px;
+                border-left: 2px solid var(--mark); padding-left: 7px; quotes: none;
+                max-height: 60px; overflow: hidden; }
+  .rd-nitem p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.7; }
+  .rd-nitem .meta { font-size: 11px; color: var(--muted); display: flex; gap: 10px; }
+  .rd-nitem .del { margin-left: auto; color: #b02a37; cursor: pointer; }
+  .rd-nitem .pg { color: var(--accent); font-weight: 600; }
+  .rd-empty { color: var(--muted); font-size: 12px; padding: 18px 6px; line-height: 1.8; }
+
+  #rd-fab { position: absolute; display: none; z-index: 100; background: var(--accent);
+            color: #fff; border: none; border-radius: 8px; padding: 7px 13px; font-size: 12px;
+            cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-family: inherit; }
+  #rd-editor { position: fixed; z-index: 200; display: none; width: 320px; background: var(--paper);
+               border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+               box-shadow: 0 10px 34px rgba(0,0,0,.25); }
+  #rd-editor .quote { font-size: 11.5px; color: var(--muted); margin-bottom: 8px;
+                      border-left: 2px solid var(--mark); padding-left: 8px;
+                      max-height: 56px; overflow: hidden; line-height: 1.55; }
+  #rd-editor .pg-row { font-size: 11px; color: var(--accent); margin-bottom: 6px; }
+  #rd-editor textarea { width: 100%; height: 80px; resize: vertical; font-size: 12.5px;
+                        line-height: 1.65; border: 1px solid var(--line); border-radius: 7px;
+                        padding: 7px 34px 7px 9px; background: var(--bg); color: var(--ink);
+                        font-family: inherit; }
+  #rd-editor .mic { position: absolute; right: 16px; bottom: 52px; border: none;
+                    background: transparent; cursor: pointer; font-size: 18px; padding: 2px;
+                    opacity: .6; }
+  #rd-editor .mic:hover { opacity: 1; }
+  #rd-editor .mic.on { animation: micpulse 1.2s infinite; opacity: 1; }
+  @keyframes micpulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+  #rd-editor .mic[disabled] { display: none; }
+  #rd-editor .row { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+
+  @media (max-width: 900px) {
+    .main { flex-direction: column; height: auto; }
+    .sidebar { width: 100%; flex: none; max-height: 180px; }
+    .rd-notes { width: 100%; flex: none; max-height: 200px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <a class="tab" href="量化投研策略报告.html">研究报告</a>
+  <a class="tab on">论文</a>
+  <div class="rd-bar">
+    <button class="rd-btn" data-act="theme">日间</button>
+    <button class="rd-btn" data-act="send">发给 Trae</button>
+    <button class="rd-btn" data-act="export">导出 JSON</button>
+  </div>
+</div>
+
+<div class="main">
+  <aside class="sidebar">
+    <div class="dropzone" id="dropzone">
+      <div>📄 拖入 PDF<br>或点此选择文件</div>
+      <input type="file" id="file-input" accept="application/pdf" multiple style="display:none">
+      <div class="hint">不落盘 · 不上传 · 关页即清</div>
+    </div>
+    <h4>已加载 <span id="file-count">0</span></h4>
+    <div id="file-list"></div>
+  </aside>
+
+  <div class="pdf-area" id="pdf-area">
+    <div class="pdf-empty"><b>选择一篇论文开始阅读</b>拖入左侧或点左侧文件列表</div>
+  </div>
+
+  <aside class="rd-notes">
+    <h4>批注 <em id="rd-ncount">0 条</em></h4>
+    <div class="rd-nlist" id="rd-nlist">
+      <div class="rd-empty">选中 PDF 文字，点「＋ 批注」即可。<br>批注自动锚定页码与位置。</div>
+    </div>
+  </aside>
+</div>
+
+<button id="rd-fab">＋ 批注</button>
+<div id="rd-editor">
+  <div class="quote" id="rd-quote"></div>
+  <div class="pg-row" id="rd-pg"></div>
+  <textarea id="rd-text" placeholder="写下你的判断、疑问或待验证的假设…"></textarea>
+  <button class="mic" id="rd-mic" title="语音输入（需联网）">🎤</button>
+  <div class="row">
+    <button class="rd-btn" data-act="cancel">取消</button>
+    <button class="rd-btn on" data-act="save">保存批注</button>
+  </div>
+</div>
+
+<script type="module">
+import * as pdfjsLib from './vendor/pdfjs/pdf.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdfjs/pdf.worker.min.mjs';
+
+/* ===== 状态 ===== */
+const KEY = "swreader.papers.v1";
+const ESC = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = (sel) => document.querySelector(sel);
+const BASE_SCALE = 1.5;
+const files = [];              // { id, name, data: Uint8Array|null }
+let activeFileId = null;
+let pdfDoc = null;
+let zoom = 1.0;                // 缩放倍率（0.5–2.5）
+let renderGen = 0;             // 渲染代数号：并发渲染只保留最新一次
+let pendingSel = null;         // { pageNum, text, bbox: [x1,y1,x2,y2]（scale=1 坐标） }
+const ALL_NOTES = {};          // { [fileId]: [ {id,page,quote,bbox,note,ts} ] }
+
+/* ===== 主题 ===== */
+(function () {
+  const DEF = { theme: "light" };
+  let prefs;
+  try { prefs = Object.assign(DEF, JSON.parse(localStorage.getItem("swreader.prefs.v1") || "{}")); } catch (e) { prefs = DEF; }
+  const THEMES = ["light", "sepia", "dark"], TN = { light: "日间", sepia: "米黄", dark: "夜间" };
+  const root = document.documentElement;
+  function apply() {
+    root.dataset.theme = prefs.theme;
+    $('[data-act=theme]').textContent = TN[prefs.theme];
+    localStorage.setItem("swreader.prefs.v1", JSON.stringify(prefs));
+  }
+  apply();
+  $(".top-bar").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-act]"); if (!b) return;
+    const a = b.dataset.act;
+    if (a === "theme") { prefs.theme = THEMES[(THEMES.indexOf(prefs.theme) + 1) % 3]; apply(); }
+    else if (a === "export") exportNotes();
+    else if (a === "send") sendToTrae();
+  });
+})();
+
+/* ===== 文件加载（事件只绑一次） ===== */
+const dropzone = $("#dropzone"), fileInput = $("#file-input"), area = $("#pdf-area");
+dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("drag"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
+dropzone.addEventListener("drop", (e) => {
+  e.preventDefault(); dropzone.classList.remove("drag");
+  [...e.dataTransfer.files].forEach(loadFile);
+});
+fileInput.addEventListener("change", () => {
+  [...fileInput.files].forEach(loadFile); fileInput.value = "";
+});
+
+function loadFile(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const id = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    files.push({ id, name: file.name, data: new Uint8Array(e.target.result) });
+    ALL_NOTES[id] = [];
+    saveNotes();
+    renderFileList();
+    openFile(id);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderFileList() {
+  const host = $("#file-list");
+  host.innerHTML = files.map((f) =>
+    '<div class="file-item' + (f.id === activeFileId ? " on" : "") + '" data-id="' + f.id + '">' +
+    '<span class="fn" title="' + ESC(f.name) + '">' + ESC(f.name) + '</span>' +
+    '<span class="del" data-del="' + f.id + '" title="移除">×</span></div>'
+  ).join("");
+  $("#file-count").textContent = files.length;
+}
+
+/* 文件列表点击：委托绑定一次（修复：原来每次渲染重复绑定 → 并发 openFile 互相打架） */
+$("#file-list").addEventListener("click", (ev) => {
+  const del = ev.target.closest("[data-del]");
+  if (del) {
+    ev.stopPropagation();
+    const id = del.dataset.del;
+    const i = files.findIndex((f) => f.id === id);
+    if (i >= 0) files.splice(i, 1);
+    delete ALL_NOTES[id];
+    if (activeFileId === id) {
+      activeFileId = null; pdfDoc = null; renderGen++;
+      area.innerHTML = '<div class="pdf-empty"><b>选择一篇论文开始阅读</b>拖入左侧或点左侧文件列表</div>';
+    }
+    saveNotes(); renderFileList(); renderNotes();
+    return;
+  }
+  const it = ev.target.closest(".file-item");
+  if (it) openFile(it.dataset.id);
+});
+
+async function openFile(id) {
+  activeFileId = id;
+  renderFileList();
+  const f = files.find((x) => x.id === id);
+  if (!f) return;
+  if (!f.data) {
+    area.innerHTML = '<div class="err">「' + ESC(f.name) + '」的 PDF 内容未加载（刷新页面后需重新拖入）。</div>';
+    return;
+  }
+  area.innerHTML = '<div class="loader">正在加载…</div>';
+  try {
+    // slice：给 worker 一份拷贝，原始数据不被 detach，可反复打开（修复二次打开失效）
+    pdfDoc = await pdfjsLib.getDocument({ data: f.data.slice() }).promise;
+    zoom = 1.0;
+    await renderAll();
+    renderNotes();
+  } catch (err) {
+    area.innerHTML = '<div class="err">加载失败：' + ESC(err.message) + '</div>';
+  }
+}
+
+/* ===== PDF 渲染（带代数号，旧渲染自动作废） ===== */
+async function renderAll() {
+  const gen = ++renderGen;
+  const scale = BASE_SCALE * zoom;
+  area.innerHTML = "";
+
+  const nav = document.createElement("div");
+  nav.className = "pdf-nav";
+  nav.innerHTML = '<button id="zoom-out" title="缩小">－</button>' +
+                  '<span id="page-info">共 ' + pdfDoc.numPages + ' 页 · ' + Math.round(zoom * 100) + '%</span>' +
+                  '<button id="zoom-in" title="放大">＋</button>';
+  area.appendChild(nav);
+  nav.querySelector("#zoom-in").onclick = () => changeZoom(0.15);
+  nav.querySelector("#zoom-out").onclick = () => changeZoom(-0.15);
+
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    if (gen !== renderGen) return;   // 有更新的渲染接管，中止本轮
+    const page = await pdfDoc.getPage(i);
+    const viewport = page.getViewport({ scale });
+
+    const wrap = document.createElement("div");
+    wrap.className = "page-wrap";
+    wrap.dataset.page = i;
+    wrap.style.setProperty("--scale-factor", viewport.scale);
+    wrap.style.width = viewport.width + "px";
+    wrap.style.margin = "0 auto 16px";
+
+    const cv = document.createElement("canvas");
+    cv.width = viewport.width; cv.height = viewport.height;
+    cv.style.width = viewport.width + "px"; cv.style.height = viewport.height + "px";
+
+    const textDiv = document.createElement("div");
+    textDiv.className = "textLayer";
+    textDiv.style.width = viewport.width + "px";
+    textDiv.style.height = viewport.height + "px";
+
+    const annoLayer = document.createElement("div");
+    annoLayer.className = "anno-layer";
+    annoLayer.style.width = viewport.width + "px";
+    annoLayer.style.height = viewport.height + "px";
+
+    wrap.appendChild(cv);
+    wrap.appendChild(textDiv);
+    wrap.appendChild(annoLayer);
+    area.appendChild(wrap);
+
+    await page.render({ canvasContext: cv.getContext("2d"), viewport }).promise;
+    if (gen !== renderGen) return;
+
+    // 官方 TextLayer：字形与选区对齐（修复手写文字层错位/高亮不可见）
+    try {
+      const tc = await page.getTextContent();
+      const tl = new pdfjsLib.TextLayer({ textContentSource: tc, container: textDiv, viewport });
+      await tl.render();
+    } catch (e) { /* 扫描版无文字层：只能看不能划 */ }
+    if (gen !== renderGen) return;
+
+    renderAnnosOnPage(annoLayer, i, scale);
+  }
+}
+
+function changeZoom(delta) {
+  zoom = Math.min(2.5, Math.max(0.5, Math.round((zoom + delta) * 100) / 100));
+  renderAll();
+}
+
+/* ===== 批注高亮（bbox 存 scale=1 坐标，任意缩放可重画） ===== */
+function renderAnnosOnPage(layer, pageNum, scale) {
+  const list = ALL_NOTES[activeFileId] || [];
+  layer.innerHTML = "";
+  list.filter((n) => n.page === pageNum).forEach((n) => {
+    const [x1, y1, x2, y2] = n.bbox;
+    const mark = document.createElement("mark");
+    mark.className = "anno";
+    mark.dataset.id = n.id;
+    mark.title = n.note;
+    mark.style.left = (x1 * scale) + "px";
+    mark.style.top = (y1 * scale) + "px";
+    mark.style.width = ((x2 - x1) * scale) + "px";
+    mark.style.height = ((y2 - y1) * scale) + "px";
+    mark.addEventListener("click", () => locate(n.id));
+    layer.appendChild(mark);
+  });
+}
+
+function drawAnnosForPage(pageNum) {
+  const wrap = document.querySelector('.page-wrap[data-page="' + pageNum + '"]');
+  if (!wrap || !pdfDoc) return;
+  const scale = BASE_SCALE * zoom;
+  pdfDoc.getPage(pageNum).then((page) => {
+    renderAnnosOnPage(wrap.querySelector(".anno-layer"), pageNum, page.getViewport({ scale }).scale);
+  });
+}
+
+function locate(id) {
+  const m = document.querySelector('.anno-layer mark.anno[data-id="' + id + '"]');
+  if (!m) return;
+  m.scrollIntoView({ behavior: "smooth", block: "center" });
+  document.querySelectorAll(".anno-layer mark.anno.active").forEach((x) => x.classList.remove("active"));
+  m.classList.add("active");
+  setTimeout(() => m.classList.remove("active"), 2200);
+}
+
+/* ===== 选中文字 → 批注（document 级 mouseup 只绑一次） ===== */
+const ed = $("#rd-editor"), qEl = $("#rd-quote"), pgEl = $("#rd-pg"), tEl = $("#rd-text");
+const fab = $("#rd-fab");
+
+document.addEventListener("mouseup", (ev) => {
+  if (ed.contains(ev.target) || ev.target === fab) return;
+  setTimeout(() => {
+    fab.style.display = "none";
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) { pendingSel = null; return; }
+    const range = sel.getRangeAt(0);
+    const node = range.commonAncestorContainer;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    const tl = el?.closest?.(".textLayer");
+    if (!tl) { pendingSel = null; return; }
+    const text = sel.toString().trim();
+    if (text.length < 2 || text.length > 800) { pendingSel = null; return; }
+
+    const wrap = tl.closest(".page-wrap");
+    const pageNum = parseInt(wrap.dataset.page, 10);
+    const cvRect = wrap.querySelector("canvas").getBoundingClientRect();
+    const r = range.getBoundingClientRect();
+    const scale = BASE_SCALE * zoom;
+    const bbox = [
+      (r.left - cvRect.left) / scale, (r.top - cvRect.top) / scale,
+      (r.right - cvRect.left) / scale, (r.bottom - cvRect.top) / scale
+    ];
+    pendingSel = { pageNum, text, bbox };
+    fab.style.display = "block";
+    fab.style.top = (window.scrollY + r.top - 40) + "px";
+    fab.style.left = (window.scrollX + r.left) + "px";
+  }, 10);
+});
+
+fab.addEventListener("click", () => {
+  if (!pendingSel) return;
+  qEl.textContent = "“" + pendingSel.text + "”";
+  pgEl.textContent = "📄 第 " + pendingSel.pageNum + " 页";
+  tEl.value = "";
+  ed.style.display = "block";
+  ed.style.top = Math.max(56, Math.min(window.scrollY + 120, window.innerHeight - 260)) + "px";
+  ed.style.left = Math.max(8, Math.min(window.scrollX + 40, window.innerWidth - 336)) + "px";
+  fab.style.display = "none";
+  tEl.focus();
+});
+
+ed.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-act]"); if (!b) return;
+  if (b.dataset.act === "cancel") { ed.style.display = "none"; pendingSel = null; return; }
+  if (b.dataset.act !== "save") return;
+  const note = tEl.value.trim();
+  if (!note) { tEl.focus(); return; }
+  if (!pendingSel) return;
+
+  // 先取值再清 pendingSel（修复：原来先置 null 再读 → TypeError）
+  const sel = pendingSel;
+  const id = "n" + Date.now().toString(36);
+  ALL_NOTES[activeFileId] = ALL_NOTES[activeFileId] || [];
+  ALL_NOTES[activeFileId].push({
+    id, page: sel.pageNum, quote: sel.text, bbox: sel.bbox,
+    note, ts: new Date().toISOString().slice(0, 16).replace("T", " ")
+  });
+  saveNotes();
+  ed.style.display = "none";
+  pendingSel = null;
+  window.getSelection().removeAllRanges();
+  drawAnnosForPage(sel.pageNum);
+  renderNotes();
+});
+
+/* ===== 批注侧栏 ===== */
+function renderNotes() {
+  const host = $("#rd-nlist");
+  const list = ALL_NOTES[activeFileId] || [];
+  $("#rd-ncount").textContent = list.length + " 条";
+  if (!list.length) {
+    host.innerHTML = '<div class="rd-empty">还没有批注。<br>选中 PDF 文字，点「＋ 批注」即可。</div>';
+    host.onclick = null;
+    return;
+  }
+  host.innerHTML = list.map((n) =>
+    '<div class="rd-nitem" data-id="' + n.id + '">' +
+    '<div class="meta"><span class="pg">第 ' + n.page + ' 页</span><span>' + n.ts + '</span>' +
+    '<span class="del" data-del="' + n.id + '">删除</span></div>' +
+    '<q>' + ESC(n.quote) + '</q><p>' + ESC(n.note) + '</p></div>'
+  ).join("");
+  host.onclick = (ev) => {
+    const del = ev.target.closest("[data-del]");
+    if (del) {
+      ev.stopPropagation();
+      const id = del.dataset.del;
+      ALL_NOTES[activeFileId] = ALL_NOTES[activeFileId].filter((n) => n.id !== id);
+      saveNotes(); renderNotes();
+      // 重画全部页的批注高亮
+      if (pdfDoc) {
+        for (let p = 1; p <= pdfDoc.numPages; p++) drawAnnosForPage(p);
+      }
+      return;
+    }
+    const it = ev.target.closest(".rd-nitem");
+    if (it) locate(it.dataset.id);
+  };
+}
+
+/* ===== 持久化（只存文件名 + 批注，PDF 本体不落盘） ===== */
+function saveNotes() {
+  const slim = { files: files.map((f) => ({ id: f.id, name: f.name })), notes: ALL_NOTES };
+  try { localStorage.setItem(KEY, JSON.stringify(slim)); } catch (e) { /* quota */ }
+}
+
+function loadNotesFromStorage() {
+  try {
+    const slim = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (!slim) return;
+    slim.files?.forEach((f) => {
+      if (!files.find((x) => x.id === f.id)) {
+        files.push({ id: f.id, name: f.name, data: null });  // 占位：点开提示重新拖入
+        ALL_NOTES[f.id] = slim.notes[f.id] || [];
+      }
+    });
+    renderFileList();
+  } catch (e) {}
+}
+
+/* ===== 导出 ===== */
+function exportNotes() {
+  const payload = {
+    meta: { exportedAt: new Date().toISOString() },
+    files: files.filter((f) => (ALL_NOTES[f.id] || []).length).map((f) => ({
+      name: f.name, id: f.id,
+      notes: (ALL_NOTES[f.id] || []).map((n) => ({
+        page: n.page, quote: n.quote, note: n.note, ts: n.ts, bbox: n.bbox
+      }))
+    }))
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "papers_notes_" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ===== 发给 Trae（Markdown 进剪贴板） ===== */
+function sendToTrae() {
+  const blocks = [];
+  let count = 0;
+  files.forEach((f) => {
+    const ns = ALL_NOTES[f.id] || [];
+    if (!ns.length) return;
+    blocks.push("## 论文：" + f.name + "\n");
+    ns.forEach((n) => {
+      count++;
+      blocks.push("- **第 " + n.page + " 页**");
+      blocks.push("  - 原文：> " + n.quote);
+      blocks.push("  - 批注：" + n.note);
+      blocks.push("  - 时间：" + n.ts + "\n");
+    });
+  });
+  if (!count) { alert("还没有批注"); return; }
+  const md = "# 论文批注 · 发给 Trae\n\n" + blocks.join("\n");
+  navigator.clipboard.writeText(md).then(() => {
+    alert("已复制 " + count + " 条批注到剪贴板，直接粘贴到 Trae 对话即可。");
+  }).catch(() => {
+    const blob = new Blob([md], { type: "text/markdown" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "notes_for_trae.md";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    alert("剪贴板权限不足，已下载为 notes_for_trae.md");
+  });
+}
+
+/* ===== 语音批注 ===== */
+const mic = $("#rd-mic");
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  const recog = new SR();
+  recog.lang = "zh-CN"; recog.interimResults = true; recog.continuous = true;
+  let finalBuf = "";
+  recog.onresult = (ev) => {
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      if (r.isFinal) finalBuf += r[0].transcript; else interim += r[0].transcript;
+    }
+    tEl.value = finalBuf + interim;
+  };
+  recog.onerror = () => mic.classList.remove("on");
+  recog.onend = () => { mic.classList.remove("on"); finalBuf = tEl.value; };
+  mic.addEventListener("click", () => {
+    if (mic.classList.contains("on")) { recog.stop(); return; }
+    finalBuf = tEl.value ? tEl.value + " " : "";
+    try { recog.start(); mic.classList.add("on"); } catch (e) {}
+  });
+} else {
+  mic.disabled = true;
+  mic.title = "当前浏览器不支持语音识别（需 Chrome / Edge）";
+}
+
+loadNotesFromStorage();
+</script>
+</body>
+</html>
